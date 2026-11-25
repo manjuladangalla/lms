@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, FileText, GraduationCap, Paperclip, Plus, Save, Trash2, Upload, Users, Video } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, BookOpen, ClipboardCheck, FileText, GraduationCap, Paperclip, Plus, Save, Trash2, Upload, Users, Video } from "lucide-react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import { useRealtime } from "../../lib/realtime";
-import type { Assignment, AssignmentSubmission, Exam, InstituteSettings, Lesson, LiveSession, Material, Programme, Question, Subject } from "../../lib/types";
+import type { Assignment, AssignmentSubmission, AttendanceStatus, Exam, InstituteSettings, Lesson, LiveSession, Material, Programme, Question, Subject } from "../../lib/types";
 import {
   Alert,
   Badge,
@@ -17,8 +17,10 @@ import {
   Table,
   Textarea,
 } from "../../components/ui";
+import { AttendanceStatusBadge, RateBadge } from "../../components/Attendance";
+import ProgrammeAttendance from "./ProgrammeAttendance";
 
-type Tab = "curriculum" | "lessons" | "exams" | "live" | "assignments" | "settings";
+type Tab = "curriculum" | "lessons" | "exams" | "live" | "attendance" | "assignments" | "settings";
 
 const toLocalInput = (iso?: string | null): string => {
   if (!iso) return "";
@@ -45,6 +47,8 @@ interface Participant {
   blocked: boolean;
   payment_status: string;
   has_lesson_access: boolean;
+  attendance?: AttendanceStatus | null;
+  attendance_note?: string | null;
   enrolments: { status: string; scope_key?: string; access_expires_at?: string | null; billing_interval?: string | null }[];
 }
 
@@ -57,8 +61,13 @@ interface ResTarget {
 
 export default function AdminProgrammeEdit() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const [programme, setProgramme] = useState<Programme | null>(null);
-  const [tab, setTab] = useState<Tab>("curriculum");
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = searchParams.get("tab") as Tab | null;
+    const valid: Tab[] = ["curriculum", "lessons", "exams", "live", "attendance", "assignments", "settings"];
+    return wanted && valid.includes(wanted) ? wanted : "curriculum";
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,6 +90,11 @@ export default function AdminProgrammeEdit() {
   const [classSession, setClassSession] = useState<LiveSession | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [participantsLoading, setParticipantsLoading] = useState(false);
+  // Roll call draft for the open class list (user_id -> status)
+  const [attDraft, setAttDraft] = useState<Record<string, AttendanceStatus>>({});
+  const [attMarked, setAttMarked] = useState<{ taken: boolean; label?: string }>({ taken: false });
+  const [attSaving, setAttSaving] = useState(false);
+  const [attVersion, setAttVersion] = useState(0);
 
   const [exams, setExams] = useState<Exam[]>([]);
   const [examModal, setExamModal] = useState(false);
@@ -281,14 +295,73 @@ export default function AdminProgrammeEdit() {
     setParticipants([]);
     setParticipantsLoading(true);
     try {
-      const r = await api.get<{ session: LiveSession; participants: Participant[] }>(`/live-sessions/${s.id}/participants`);
-      setParticipants(r.participants || []);
+      const r = await api.get<{
+        session: LiveSession;
+        participants: Participant[];
+        attendance_taken?: boolean;
+        attendance_marked_at?: string | null;
+        attendance_marked_by_name?: string | null;
+      }>(`/live-sessions/${s.id}/participants`);
+      const list = r.participants || [];
+      setParticipants(list);
+      // Seed the roll call: keep saved statuses, everyone else starts as absent
+      const draft: Record<string, AttendanceStatus> = {};
+      for (const p of list) draft[p.user_id] = p.attendance || "absent";
+      setAttDraft(draft);
+      setAttMarked({
+        taken: !!r.attendance_taken,
+        label: r.attendance_marked_by_name
+          ? `${r.attendance_marked_by_name}${r.attendance_marked_at ? ` · ${new Date(r.attendance_marked_at).toLocaleString()}` : ""}`
+          : r.attendance_marked_at
+            ? new Date(r.attendance_marked_at).toLocaleString()
+            : undefined,
+      });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Failed to load class list");
     } finally {
       setParticipantsLoading(false);
     }
   };
+
+  const bulkAttendance = (status: AttendanceStatus) => {
+    setAttDraft((d) => {
+      const next: Record<string, AttendanceStatus> = { ...d };
+      for (const p of participants) next[p.user_id] = status;
+      return next;
+    });
+  };
+
+  const saveAttendance = async () => {
+    if (!classSession) return;
+    setAttSaving(true);
+    setError("");
+    try {
+      await api.put(`/live-sessions/${classSession.id}/attendance`, {
+        records: participants.map((p) => ({
+          user_id: p.user_id,
+          status: attDraft[p.user_id] || "absent",
+        })),
+        fill_absent: true,
+      });
+      setAttMarked({ taken: true });
+      setAttVersion((v) => v + 1);
+      await openClassList(classSession);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save attendance");
+    } finally {
+      setAttSaving(false);
+    }
+  };
+
+  // Live roll-call totals for the open class list
+  const draftCounts = participants.reduce(
+    (acc, p) => {
+      const s = attDraft[p.user_id] || "absent";
+      acc[s] = (acc[s] || 0) + 1;
+      return acc;
+    },
+    { present: 0, late: 0, absent: 0, excused: 0 } as Record<string, number>
+  );
 
   const toggleBlock = async (p: Participant) => {
     if (!classSession) return;
@@ -423,6 +496,7 @@ export default function AdminProgrammeEdit() {
           ["lessons", `Lessons (${allLessons.length})`],
           ["exams", `Exams (${exams.length})`],
           ["live", `Live Classes (${liveSessions.length})`],
+          ["attendance", "Attendance"],
           ["assignments", `Assignments (${assignments.length})`],
           ["settings", "Settings"],
         ] as [Tab, string][]).map(([t, label]) => (
@@ -712,6 +786,14 @@ export default function AdminProgrammeEdit() {
             )}
           </Table>
         </div>
+      )}
+
+      {tab === "attendance" && (
+        <ProgrammeAttendance
+          programmeId={id!}
+          refreshKey={attVersion}
+          onMark={(s) => openClassList({ ...s, programme_id: id! })}
+        />
       )}
 
       {tab === "assignments" && (
@@ -1769,15 +1851,51 @@ export default function AdminProgrammeEdit() {
       {classSession && (
         <Modal open onClose={() => setClassSession(null)} title={`Class list — ${classSession.title}`} wide>
           <p className="mb-3 text-xs text-muted">
-            Payment status of enrolled students. For lesson-linked classes, students without the lesson purchase are blocked
-            automatically; you can additionally block anyone manually.
+            Mark attendance for this live class below and save it. Payment status is shown too — students without the
+            lesson purchase are blocked automatically for lesson-linked classes; you can additionally block anyone
+            manually.
           </p>
+
+          {!participantsLoading && participants.length > 0 && (
+            <div className="mb-4 rounded-xl border border-border bg-surface2 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-bold">Attendance</span>
+                  {attMarked.taken ? (
+                    <Badge status="published">Saved</Badge>
+                  ) : (
+                    <Badge status="pending">Not saved yet</Badge>
+                  )}
+                  <span className="text-xs text-muted">
+                    {draftCounts.present} present · {draftCounts.late} late · {draftCounts.absent} absent ·{" "}
+                    {draftCounts.excused} excused
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => bulkAttendance("present")} disabled={attSaving}>
+                    All present
+                  </button>
+                  <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => bulkAttendance("absent")} disabled={attSaving}>
+                    All absent
+                  </button>
+                  <button className="btn-primary px-3 py-1.5 text-xs" onClick={saveAttendance} disabled={attSaving}>
+                    <ClipboardCheck className="mr-1 inline h-3.5 w-3.5" />
+                    {attSaving ? "Saving..." : "Save attendance"}
+                  </button>
+                </div>
+              </div>
+              {attMarked.label && (
+                <p className="mt-2 text-[11px] text-muted">Last saved by {attMarked.label}</p>
+              )}
+            </div>
+          )}
+
           {participantsLoading ? (
             <LoadingBlock label="Loading class list..." />
           ) : participants.length === 0 ? (
             <p className="text-sm text-muted">No enrolled students yet.</p>
           ) : (
-            <Table headers={["Student", "Payment", "Lesson access", "Status", "Action"]}>
+            <Table headers={["Student", "Payment", "Lesson access", "Attendance", "Status", "Action"]}>
               {participants.map((p) => (
                 <tr key={p.user_id}>
                   <td className="px-4 py-3">
@@ -1815,6 +1933,23 @@ export default function AdminProgrammeEdit() {
                     ) : (
                       <span className="text-muted">—</span>
                     )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Select
+                      className="w-32"
+                      value={attDraft[p.user_id] || "absent"}
+                      onChange={(e) =>
+                        setAttDraft((d) => ({ ...d, [p.user_id]: e.target.value as AttendanceStatus }))
+                      }
+                    >
+                      <option value="present">Present</option>
+                      <option value="late">Late</option>
+                      <option value="absent">Absent</option>
+                      <option value="excused">Excused</option>
+                    </Select>
+                    {p.attendance && attDraft[p.user_id] !== p.attendance ? (
+                      <div className="mt-1 text-[11px] text-warning">was {p.attendance}</div>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     {p.blocked ? <Badge status="failed">Blocked</Badge> : <Badge status="published">Allowed</Badge>}

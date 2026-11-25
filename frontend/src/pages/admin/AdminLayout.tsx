@@ -20,6 +20,7 @@ import {
   Tag,
   Image,
   Baby,
+  CalendarCheck,
 } from "lucide-react";
 import { useAuth } from "../../store/auth";
 import { Logo, ThemeSwitcher } from "../../components/layout";
@@ -29,6 +30,7 @@ const links = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true, roles: ["admin", "lecturer", "counselor"] },
   { to: "/admin/programmes", label: "Programmes", icon: BookOpen, roles: ["admin", "lecturer"] },
   { to: "/admin/enrolments", label: "Enrolments", icon: ClipboardList, roles: ["admin", "lecturer"], count: "enrolments_pending" },
+  { to: "/admin/attendance", label: "Attendance", icon: CalendarCheck, roles: ["admin", "lecturer"] },
   { to: "/admin/families", label: "Families", icon: Baby, roles: ["admin"], count: "links_pending" },
   { to: "/admin/payments", label: "Payments", icon: BadgeDollarSign, roles: ["admin"], count: "payments_pending" },
   { to: "/admin/students", label: "Users", icon: Users, roles: ["admin"] },

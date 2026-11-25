@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Circle, FileText, GraduationCap, Lock, Menu, Unlock, Video, X } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CheckCircle2, Circle, FileText, GraduationCap, Lock, Menu, Unlock, Video, X } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
-import type { Enrolment, Exam, LiveSession, Programme } from "../../lib/types";
+import type { Enrolment, Exam, LiveSession, Programme, ProgrammeAttendance } from "../../lib/types";
 import { Alert, Badge, Button, Card, LoadingBlock, ProgressBar } from "../../components/ui";
+import { AttendanceStatusBadge, CountsChips, RateBadge } from "../../components/Attendance";
 import { PromoQuote } from "../../components/PromoQuote";
 
 export default function Learn() {
@@ -13,6 +14,7 @@ export default function Learn() {
   const [enrolments, setEnrolments] = useState<Enrolment[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [liveSessions, setLiveSessions] = useState<LiveSession[]>([]);
+  const [attendance, setAttendance] = useState<ProgrammeAttendance | null>(null);
   const [completed, setCompleted] = useState<string[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,16 +29,18 @@ export default function Learn() {
   const load = useCallback(async () => {
     if (!programmeId) return;
     try {
-      const [p, ens, ex, live] = await Promise.all([
+      const [p, ens, ex, live, att] = await Promise.all([
         api.get<Programme>(`/programmes/${programmeId}`),
         api.get<Enrolment[]>("/enrolments/mine"),
         api.get<Exam[]>(`/programmes/${programmeId}/exams`).catch(() => []),
         api.get<LiveSession[]>(`/programmes/${programmeId}/live-sessions`).catch(() => []),
+        api.get<ProgrammeAttendance>(`/programmes/${programmeId}/attendance`).catch(() => null),
       ]);
       setProgramme(p);
       setEnrolments(ens);
       setExams(ex || []);
       setLiveSessions(live || []);
+      setAttendance(att);
       const prog = await api.get<{ completed_lesson_ids: string[] }>(`/progress/programme/${programmeId}`);
       setCompleted(prog.completed_lesson_ids || []);
       const first = p.subjects?.flatMap((s) => s.lessons || [])[0];
@@ -78,6 +82,9 @@ export default function Learn() {
   const liveByLesson = new Map<string, LiveSession>();
   for (const s of upcomingLive) if (s.lesson_id) liveByLesson.set(s.lesson_id, s);
   const featuredLive = (active && liveByLesson.get(active.id)) || upcomingLive[0];
+  const myAttendanceSessions = (attendance?.sessions || [])
+    .filter((s) => s.records.length > 0)
+    .slice(0, 10);
   const activeSubject = active ? programme.subjects?.find((s) => (s.lessons || []).some((l) => l.id === active.id)) : undefined;
   const pricingMode = programme.pricing_mode || "once";
   const needsUnlock = !!active && !active.locked && active.purchased === false;
@@ -367,6 +374,44 @@ export default function Learn() {
             <Alert type="error">
               Live classes are available after you enrol in this programme.
             </Alert>
+          )}
+
+          {isEnrolled && attendance?.my_summary && attendance.sessions_marked > 0 && (
+            <Card className="mt-6 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 font-bold">
+                    <CalendarCheck className="h-4 w-4 text-success" /> Your attendance
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    {attendance.sessions_marked} class{attendance.sessions_marked === 1 ? "" : "es"} marked for this
+                    course
+                  </p>
+                </div>
+                <div className="text-right">
+                  <RateBadge rate={attendance.my_summary.rate} />
+                  <p className="mt-1 text-xs text-muted">present + late ÷ marked</p>
+                </div>
+              </div>
+              <div className="mt-4">
+                <CountsChips counts={attendance.my_summary.counts} />
+              </div>
+              {myAttendanceSessions.length > 0 && (
+                <ul className="mt-4 divide-y divide-border border-t border-border">
+                  {myAttendanceSessions.map((s) => (
+                    <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{s.title || "Live class"}</span>
+                        <span className="text-xs text-muted">
+                          {s.start_time ? new Date(s.start_time).toLocaleString() : ""}
+                        </span>
+                      </span>
+                      <AttendanceStatusBadge status={s.records[0]?.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           )}
 
           {active ? (

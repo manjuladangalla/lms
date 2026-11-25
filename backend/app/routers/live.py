@@ -359,6 +359,8 @@ async def live_session_participants(sid: str, user: dict = Depends(require_staff
     if not programme or not _is_owner(user, programme):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the admin or the lecturer who created this course can view its class list")
     blocked = set(doc.get("blocked_user_ids") or [])
+    attendance = await db.session_attendance.find({"session_id": sid}).to_list(2000)
+    att_by_user = {a["user_id"]: a for a in attendance}
     enrols = await db.enrolments.find({"programme_id": doc["programme_id"]}).to_list(500)
     by_user: dict[str, list[dict]] = {}
     for e in enrols:
@@ -398,13 +400,21 @@ async def live_session_participants(sid: str, user: dict = Depends(require_staff
                 "blocked": uid in blocked,
                 "payment_status": payment_status,
                 "has_lesson_access": has_access,
+                "attendance": (att_by_user.get(uid) or {}).get("status"),
+                "attendance_note": (att_by_user.get(uid) or {}).get("note"),
                 "enrolments": serialize_many(
                     sorted(rows, key=lambda r: r.get("created_at") or _now(), reverse=True)
                 ),
             }
         )
     participants.sort(key=lambda p: (p["payment_status"] != "paid", (p["name"] or "").lower()))
-    return {"session": _public_view(doc, True), "participants": participants}
+    return {
+        "session": _public_view(doc, True),
+        "participants": participants,
+        "attendance_taken": bool(doc.get("attendance_taken")),
+        "attendance_marked_at": doc.get("attendance_marked_at"),
+        "attendance_marked_by_name": doc.get("attendance_marked_by_name"),
+    }
 
 
 @router.post("/live-sessions/{sid}/participants", response_model=dict)

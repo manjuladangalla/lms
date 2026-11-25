@@ -410,7 +410,88 @@ export interface LiveSession {
   occurrence_index?: number;
   lesson_id?: string | null;
   blocked_user_ids?: string[];
+  attendance_taken?: boolean;
+  attendance_marked_at?: string | null;
+  attendance_marked_by_name?: string | null;
   created_at?: string;
+}
+
+/* ---------------- Live-class attendance ---------------- */
+
+export type AttendanceStatus = "present" | "absent" | "late" | "excused";
+
+export interface AttendanceCounts {
+  present: number;
+  late: number;
+  absent: number;
+  excused: number;
+  marked: number;
+  total: number;
+}
+
+export interface AttendanceRecord {
+  user_id: string;
+  name?: string | null;
+  email?: string | null;
+  student_number?: string | null;
+  status: AttendanceStatus;
+  note?: string | null;
+  marked_at?: string | null;
+}
+
+export interface AttendanceSession {
+  id: string;
+  title?: string;
+  start_time?: string | null;
+  duration_min?: number;
+  status?: string;
+  lesson_id?: string | null;
+  attendance_taken: boolean;
+  attendance_marked_at?: string | null;
+  attendance_marked_by_name?: string | null;
+  is_past: boolean;
+  counts: AttendanceCounts;
+  rate: number | null;
+  records: AttendanceRecord[];
+}
+
+export interface StudentAttendance {
+  user_id: string;
+  name?: string | null;
+  email?: string | null;
+  student_number?: string | null;
+  counts: AttendanceCounts;
+  rate: number | null;
+}
+
+export interface ProgrammeAttendance {
+  programme: { id: string; title?: string; slug?: string };
+  sessions: AttendanceSession[];
+  sessions_marked: number;
+  sessions_held_or_marked: number;
+  students: StudentAttendance[] | null;
+  my_summary: { counts: AttendanceCounts; rate: number | null } | null;
+  viewer: "staff" | "student";
+}
+
+export interface ProgrammeAttendanceOverviewItem {
+  programme_id: string;
+  title?: string;
+  slug?: string;
+  students: number;
+  sessions_held: number;
+  sessions_marked: number;
+  students_with_attendance: number;
+  average_rate: number | null;
+}
+
+export interface MyAttendanceItem {
+  programme_id: string;
+  title?: string;
+  slug?: string;
+  counts: AttendanceCounts;
+  sessions_marked: number;
+  rate: number | null;
 }
 
 export interface Assignment {

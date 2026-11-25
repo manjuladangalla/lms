@@ -28,6 +28,7 @@ import AdminLayout from "./pages/admin/AdminLayout";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminProgrammes from "./pages/admin/Programmes";
 import AdminProgrammeEdit from "./pages/admin/ProgrammeEdit";
+import AdminAttendance from "./pages/admin/Attendance";
 import AdminEnrolments from "./pages/admin/Enrolments";
 import AdminPayments from "./pages/admin/Payments";
 import AdminStudents from "./pages/admin/Students";
@@ -112,6 +113,7 @@ export default function App() {
                 <Route path="programmes" element={<AdminProgrammes />} />
                 <Route path="programmes/:id" element={<AdminProgrammeEdit />} />
                 <Route path="enrolments" element={<Protected roles={["admin", "lecturer"]}><AdminEnrolments /></Protected>} />
+                <Route path="attendance" element={<Protected roles={["admin", "lecturer"]}><AdminAttendance /></Protected>} />
                 <Route path="families" element={<Protected roles={["admin"]}><AdminFamilies /></Protected>} />
                 <Route path="payments" element={<Protected roles={["admin"]}><AdminPayments /></Protected>} />
                 <Route path="students" element={<Protected roles={["admin"]}><AdminStudents /></Protected>} />

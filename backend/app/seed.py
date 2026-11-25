@@ -130,6 +130,7 @@ async def _delete_all_programmes(db) -> int:
     for coll in (
         "subjects", "lessons", "materials", "assignments", "assignment_submissions",
         "live_sessions", "enrolments", "certificates", "lesson_progress",
+        "session_attendance",
     ):
         await db[coll].delete_many({"programme_id": {"$in": doomed}})
     await db.programmes.delete_many({"_id": {"$in": doomed}})

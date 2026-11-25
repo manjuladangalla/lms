@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Award, BookOpen, BadgeCheck, TrendingUp, Wallet, GraduationCap, ArrowRight, Crown, CheckCircle2, FileText, XCircle } from "lucide-react";
+import { Award, BookOpen, BadgeCheck, CalendarCheck, TrendingUp, Wallet, GraduationCap, ArrowRight, Crown, CheckCircle2, FileText, XCircle } from "lucide-react";
 import { api } from "../../lib/api";
-import type { Enrolment, StudentDashboard as SD, StudentNote } from "../../lib/types";
+import type { Enrolment, MyAttendanceItem, StudentDashboard as SD, StudentNote } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Badge, Button, Card, EmptyState, LoadingBlock, ProgressBar, StatCard } from "../../components/ui";
+import { RateBadge } from "../../components/Attendance";
 import { Logo, ThemeSwitcher } from "../../components/layout";
 import { useRealtime } from "../../lib/realtime";
 import { useMenuCounts } from "../../lib/menuCounts";
@@ -15,6 +16,7 @@ export default function Dashboard() {
   const [data, setData] = useState<SD | null>(null);
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState<StudentNote[]>([]);
+  const [attendance, setAttendance] = useState<MyAttendanceItem[]>([]);
   const counts = useMenuCounts(["note.created"]);
 
   useEffect(() => {
@@ -26,9 +28,19 @@ export default function Dashboard() {
       .get<{ items: StudentNote[] }>("/notes/mine")
       .then((r) => setNotes((r.items || []).slice(0, 5)))
       .catch(() => {});
+    api
+      .get<{ items: MyAttendanceItem[] }>("/attendance/mine")
+      .then((r) => setAttendance(r.items || []))
+      .catch(() => {});
   }, []);
 
   useRealtime((event) => {
+    if (event === "attendance.changed") {
+      api
+        .get<{ items: MyAttendanceItem[] }>("/attendance/mine")
+        .then((r) => setAttendance(r.items || []))
+        .catch(() => {});
+    }
     if (["enrolment.updated", "payment.updated", "membership.updated", "note.created"].includes(event)) {
       api.get<SD>("/dashboard/student").then(setData).catch(() => {});
       if (event === "note.created") {
@@ -218,6 +230,34 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-6">
+            <Card className="p-5">
+              <div className="flex items-center gap-2">
+                <CalendarCheck className="h-5 w-5 text-success" />
+                <h3 className="font-bold">Attendance</h3>
+              </div>
+              <div className="mt-3 space-y-3">
+                {attendance.length === 0 && (
+                  <p className="text-sm text-muted">No attendance recorded yet.</p>
+                )}                {attendance.map((a) => (
+                  <div key={a.programme_id} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/learn/${a.programme_id}`}
+                        className="block truncate text-sm font-medium hover:text-primary"
+                      >
+                        {a.title || "Programme"}
+                      </Link>
+                      <p className="text-xs text-muted">
+                        {a.counts.marked} class{a.counts.marked === 1 ? "" : "es"} marked
+                        {a.sessions_marked ? ` of ${a.sessions_marked}` : ""}
+                      </p>
+                    </div>
+                    <RateBadge rate={a.rate} />
+                  </div>
+                ))}
+              </div>
+            </Card>
+
             <Card className="p-5">
               <div className="flex items-center gap-2">
                 <Crown className="h-5 w-5 text-warning" />
