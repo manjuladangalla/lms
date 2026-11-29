@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Award, BookOpen, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, HeartHandshake, Lock, Percent, Play, Users, Sparkles, ShieldCheck, Video, X } from "lucide-react";
+import { ArrowRight, Award, BookOpen, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, HeartHandshake, Lock, Play, QrCode, Users, Sparkles, Video, X } from "lucide-react";
 import { api, publicFileUrl } from "../../lib/api";
 import { bannerTheme } from "../../lib/banners";
 import { useRealtime } from "../../lib/realtime";
@@ -8,7 +8,7 @@ import { LearnFlowDecor } from "../../components/LearnFlowDecor";
 import { Testimonials } from "../../components/Testimonials";
 import RichText from "../../components/RichText";
 import { effectiveEnrolMode } from "../../lib/enrol";
-import type { Banner, CounsellingSlot, MembershipPlan, Programme } from "../../lib/types";
+import type { Banner, CounsellingSlot, Programme } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Card, LoadingBlock } from "../../components/ui";
 
@@ -218,7 +218,6 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
 export default function Home() {
   const { settings } = useAuth();
   const [programmes, setProgrammes] = useState<Programme[]>([]);
-  const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
   const [counselling, setCounselling] = useState<CounsellingSlot[]>([]);
   const [preview, setPreview] = useState<Programme | null>(null);
@@ -227,13 +226,11 @@ export default function Home() {
   useEffect(() => {
     (async () => {
       try {
-        const [p, m, b] = await Promise.all([
+        const [p, b] = await Promise.all([
           api.get<{ items: Programme[] }>("/programmes?size=6"),
-          api.get<MembershipPlan[]>("/membership-plans"),
           api.get<Banner[]>("/banners").catch(() => []),
         ]);
         setProgrammes(p.items || []);
-        setPlans(m || []);
         setBanners(b || []);
       } finally {
         setLoading(false);
@@ -329,42 +326,69 @@ export default function Home() {
 
       <Testimonials />
 
-      {plans.length > 0 && (
-        <section className="border-y border-border bg-surface2/50 py-16">
-          <div className="container-x">
-            <div className="mb-8 text-center">
-              <h2 className="text-2xl font-extrabold sm:text-3xl">Membership Plans</h2>
-              <p className="mt-1 text-muted">Save 25%–100% on every course fee — monthly or yearly.</p>
-            </div>
-            <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {plans.slice(0, 4).map((plan) => (
-                <Card key={plan.id} className="flex flex-col p-6 text-center">
-                  <p className="font-bold">{plan.name}</p>
-                  <p className="mt-3 inline-flex items-center justify-center gap-1 text-4xl font-extrabold text-primary">
-                    <Percent className="h-7 w-7" />
-                    {plan.discount_percent ?? 25}
-                    <span className="text-base font-bold">off</span>
-                  </p>
-                  <p className="text-sm text-muted">
-                    {plan.currency || settings?.currency || "USD"} {plan.price}/month
-                    {plan.yearly_price != null && ` · ${plan.currency || "USD"} ${plan.yearly_price}/year`}
-                  </p>
-                  <ul className="mt-5 flex-1 space-y-2 text-left text-sm text-muted">
-                    {(plan.benefits || [`Save ${plan.discount_percent ?? 25}% on all courses`]).map((b) => (
-                      <li key={b} className="flex gap-2">
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" /> {b}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link to="/memberships" className="btn-primary mt-6">
-                    Choose Plan
-                  </Link>
-                </Card>
-              ))}
+      <section className="border-y border-border bg-surface2/50 py-16">
+        <div className="container-x grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            <span className="badge bg-primary/10 text-primary">
+              <Award className="h-3.5 w-3.5" /> Certification
+            </span>
+            <h2 className="mt-4 text-2xl font-extrabold sm:text-3xl">
+              Finish with a certificate you can prove
+            </h2>
+            <p className="mt-3 text-muted">
+              Every completed programme ends with an official certificate of completion from{" "}
+              <strong className="font-semibold text-ink">
+                Nexus Language and Psychology Academy (Private) Limited
+              </strong>{" "}
+              — a company registered in Sri Lanka under Reg. No. PV 00378862.
+            </p>
+            <ul className="mt-6 space-y-3 text-sm">
+              <li className="flex items-start gap-2.5">
+                <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>
+                  <strong className="font-semibold">QR code on every certificate</strong> — employers can scan it and
+                  confirm the holder, programme and issue date in seconds.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>
+                  <strong className="font-semibold">Public verification page</strong> — no login needed to check a
+                  certificate number.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Award className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>
+                  <strong className="font-semibold">Accepted documentation</strong> — suitable for SLBFE interviews,
+                  employers and further study applications.
+                </span>
+              </li>
+            </ul>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link to="/verify" className="btn-primary px-5 py-2.5">
+                Verify a certificate <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/courses" className="btn-ghost px-5 py-2.5">
+                Browse programmes
+              </Link>
             </div>
           </div>
-        </section>
-      )}
+
+          <div className="relative mx-auto w-full max-w-md">
+            <div className="absolute -inset-3 -z-10 rounded-3xl bg-gradient-to-br from-primary/20 via-transparent to-primary2/20 blur-2xl" />
+            <img
+              src="/certificate-sample.jpg"
+              alt="Sample Nexus Academy certificate of completion"
+              className="w-full rounded-2xl border border-border shadow-soft"
+              loading="lazy"
+            />
+            <span className="absolute right-4 top-4 rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur">
+              Sample
+            </span>
+          </div>
+        </div>
+      </section>
 
       <section className="container-x mt-8 pb-16">
         <div className="grid gap-8 rounded-3xl border border-border bg-surface2/60 p-8 sm:p-10 lg:grid-cols-2 lg:items-center">
