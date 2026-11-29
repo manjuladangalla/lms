@@ -143,6 +143,42 @@ export default function AdminProgrammeEdit() {
   const [coverUploading, setCoverUploading] = useState(false);
   const [currencies, setCurrencies] = useState<string[]>(["USD"]);
 
+  // Full programme payload — shared by "Save settings" and the image auto-save
+  const programmePayload = (overrides: Record<string, unknown> = {}) => ({
+    type: programme?.type,
+    title: settingsForm.title,
+    slug: programme?.slug,
+    summary: settingsForm.summary || "",
+    description: settingsForm.description || "",
+    cover_image_url: settingsForm.cover_image_url ?? null,
+    intro_video_url: settingsForm.intro_video_url || null,
+    category: settingsForm.category,
+    level: settingsForm.level,
+    duration: settingsForm.duration,
+    price: settingsForm.price || 0,
+    currency: settingsForm.currency || programme?.currency || "USD",
+    is_free: (settingsForm.price ?? programme?.price ?? 0) === 0,
+    pricing_mode: settingsForm.pricing_mode || "once",
+    billing_interval:
+      settingsForm.pricing_mode === "subscription" ? settingsForm.billing_interval || "monthly" : null,
+    status: settingsForm.status,
+    instructor_ids: programme?.instructors?.map((i) => i.id) || [],
+    prerequisites: programme?.prerequisites || [],
+    learn_outcomes: programme?.learn_outcomes || [],
+    sort_order: 0,
+    final_exam_required: !!settingsForm.final_exam_required,
+    assignment_weight: Number(settingsForm.assignment_weight ?? 40),
+    exam_weight: Number(settingsForm.exam_weight ?? 60),
+    pass_percent: Number(settingsForm.pass_percent ?? 50),
+    enrolment_mode: settingsForm.enrolment_mode || programme?.enrolment_mode || "global",
+    ...overrides,
+  });
+
+  const saveProgramme = async (overrides: Record<string, unknown> = {}) => {
+    if (!programme) return;
+    await api.put(`/programmes/${programme.id}`, programmePayload(overrides));
+  };
+
   const uploadCover = async (file: File) => {
     setCoverUploading(true);
     try {
@@ -151,6 +187,8 @@ export default function AdminProgrammeEdit() {
       fd.append("prefix", "programmes/cover");
       const r = await api.upload<{ url: string }>("/upload", fd);
       setSettingsForm((f) => ({ ...f, cover_image_url: r.url }));
+      // Persist straight away — uploading an image is the save action people expect.
+      await guard(() => saveProgramme({ cover_image_url: r.url }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Upload failed");
     } finally {
@@ -166,6 +204,7 @@ export default function AdminProgrammeEdit() {
       fd.append("prefix", "programmes/intro");
       const r = await api.upload<{ url: string }>("/upload", fd);
       setSettingsForm((f) => ({ ...f, intro_video_url: r.url }));
+      await guard(() => saveProgramme({ intro_video_url: r.url }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Upload failed");
     } finally {
@@ -920,7 +959,7 @@ export default function AdminProgrammeEdit() {
             <div className="sm:col-span-2">
               <Field
                 label="Cover / intro image"
-                hint="Shown on home page cards, catalogue and the programme header — the image the video play button sits on. Click Save settings to apply."
+                hint="Shown on home page cards, catalogue and the programme header. Uploading or removing saves immediately."
               >
                 <div className="flex flex-wrap items-center gap-3">
                   {settingsForm.cover_image_url ? (
@@ -951,7 +990,10 @@ export default function AdminProgrammeEdit() {
                     <button
                       type="button"
                       className="btn-ghost"
-                      onClick={() => setSettingsForm({ ...settingsForm, cover_image_url: null })}
+                      onClick={() => {
+                        setSettingsForm({ ...settingsForm, cover_image_url: null });
+                        guard(() => saveProgramme({ cover_image_url: null }));
+                      }}
                     >
                       Remove
                     </button>
@@ -962,7 +1004,7 @@ export default function AdminProgrammeEdit() {
             <div className="sm:col-span-2">
               <Field
                 label="Intro video (public)"
-                hint="Shown to everyone on the programme page — viewable without login or payment. Paste a YouTube URL or upload a video file (max 50MB)."
+                hint="Shown to everyone on the programme page — viewable without login or payment. Uploading a file saves immediately; a pasted YouTube URL is saved with Save settings."
               >
                 <div className="flex flex-wrap gap-2">
                   <Input
@@ -988,7 +1030,10 @@ export default function AdminProgrammeEdit() {
                     <button
                       type="button"
                       className="btn-ghost"
-                      onClick={() => setSettingsForm({ ...settingsForm, intro_video_url: null })}
+                      onClick={() => {
+                        setSettingsForm({ ...settingsForm, intro_video_url: null });
+                        guard(() => saveProgramme({ intro_video_url: null }));
+                      }}
                     >
                       Remove
                     </button>
@@ -1063,36 +1108,7 @@ export default function AdminProgrammeEdit() {
           <Button
             className="mt-5"
             loading={busy}
-            onClick={() =>
-              guard(async () => {
-                await api.put(`/programmes/${programme.id}`, {
-                  type: programme.type,
-                  title: settingsForm.title,
-                  slug: programme.slug,
-                  summary: settingsForm.summary || "",
-                  description: settingsForm.description || "",
-                  cover_image_url: settingsForm.cover_image_url ?? null,
-                  intro_video_url: settingsForm.intro_video_url || null,
-                  category: settingsForm.category,
-                  level: settingsForm.level,
-                  duration: settingsForm.duration,
-                  price: settingsForm.price || 0,
-                  currency: settingsForm.currency || programme.currency || "USD",
-                  is_free: (settingsForm.price ?? programme.price) === 0,
-                  pricing_mode: settingsForm.pricing_mode || "once",
-                  billing_interval: settingsForm.pricing_mode === "subscription" ? settingsForm.billing_interval || "monthly" : null,
-                  status: settingsForm.status,
-                  instructor_ids: programme.instructors?.map((i) => i.id) || [],
-                  prerequisites: programme.prerequisites || [],
-                  learn_outcomes: programme.learn_outcomes || [],
-                  sort_order: 0,
-                  final_exam_required: !!settingsForm.final_exam_required,
-                  assignment_weight: Number(settingsForm.assignment_weight ?? 40),
-                  exam_weight: Number(settingsForm.exam_weight ?? 60),
-                  pass_percent: Number(settingsForm.pass_percent ?? 50),
-                });
-              })
-            }
+            onClick={() => guard(() => saveProgramme())}
           >
             <Save className="h-4 w-4" /> Save settings
           </Button>
