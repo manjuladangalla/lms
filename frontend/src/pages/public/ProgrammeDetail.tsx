@@ -197,6 +197,14 @@ export default function ProgrammeDetail() {
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{programme.title}</h1>
           <RichText text={programme.summary} className="mt-3 text-lg text-muted" />
 
+          {programme.cover_image_url && (
+            <img
+              src={publicFileUrl(programme.cover_image_url) || programme.cover_image_url}
+              alt={programme.title}
+              className="mt-6 aspect-[16/8] w-full rounded-2xl border border-border object-cover shadow-soft"
+            />
+          )}
+
           <div className="mt-6 flex flex-wrap gap-5 text-sm text-muted">
             {programme.duration && (
               <span className="inline-flex items-center gap-1.5">

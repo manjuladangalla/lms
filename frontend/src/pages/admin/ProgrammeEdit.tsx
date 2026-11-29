@@ -920,7 +920,7 @@ export default function AdminProgrammeEdit() {
             <div className="sm:col-span-2">
               <Field
                 label="Cover / intro image"
-                hint="Shown on home page cards, catalogue and the programme header — the image the video play button sits on."
+                hint="Shown on home page cards, catalogue and the programme header — the image the video play button sits on. Click Save settings to apply."
               >
                 <div className="flex flex-wrap items-center gap-3">
                   {settingsForm.cover_image_url ? (
@@ -1071,13 +1071,13 @@ export default function AdminProgrammeEdit() {
                   slug: programme.slug,
                   summary: settingsForm.summary || "",
                   description: settingsForm.description || "",
-                  cover_image_url: programme.cover_image_url,
+                  cover_image_url: settingsForm.cover_image_url ?? null,
                   intro_video_url: settingsForm.intro_video_url || null,
                   category: settingsForm.category,
                   level: settingsForm.level,
                   duration: settingsForm.duration,
-      price: settingsForm.price || 0,
-      currency: settingsForm.currency || programme.currency || "USD",
+                  price: settingsForm.price || 0,
+                  currency: settingsForm.currency || programme.currency || "USD",
                   is_free: (settingsForm.price ?? programme.price) === 0,
                   pricing_mode: settingsForm.pricing_mode || "once",
                   billing_interval: settingsForm.pricing_mode === "subscription" ? settingsForm.billing_interval || "monthly" : null,
