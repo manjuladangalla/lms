@@ -4,6 +4,7 @@ import type { Enrolment, Paged, Programme, StudentNote } from "../../lib/types";
 import { Alert, Badge, Button, Card, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 import { UserPicker, type PickerUser } from "../../components/UserPicker";
 import { useRealtime } from "../../lib/realtime";
+import { toast } from "../../lib/toast";
 
 export default function AdminEnrolments() {
   const [data, setData] = useState<Paged<Enrolment> | null>(null);
@@ -59,8 +60,11 @@ export default function AdminEnrolments() {
       await api.patch(`/enrolments/${target.id}`, { status: newStatus, reason });
       setTarget(null);
       await load();
+      toast.success("Enrolment updated");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Update failed");
+      const message = e instanceof ApiError ? e.message : "Update failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -72,8 +76,11 @@ export default function AdminEnrolments() {
     try {
       await api.post(`/enrolments/${id}/${action}`, { reason: null });
       await load();
+      toast.success(action === "approve" ? "Enrolment approved" : "Enrolment rejected");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Action failed");
+      const message = e instanceof ApiError ? e.message : "Action failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -107,8 +114,11 @@ export default function AdminEnrolments() {
       setEnrolOpen(false);
       setStudent(null);
       await load();
+      toast.success("Student enrolled — waiting for their acceptance");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Enrolment failed");
+      const message = err instanceof ApiError ? err.message : "Enrolment failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

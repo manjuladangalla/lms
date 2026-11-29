@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Cloud, Database, Mail, Save, Server, Zap } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
 import type { SystemConfig } from "../../lib/types";
+import { toast } from "../../lib/toast";
 import { Alert, Button, Card, Field, Input, LoadingBlock, Select } from "../../components/ui";
 
 type Tab = "storage" | "zoom" | "google" | "mail";
@@ -69,8 +70,11 @@ export default function AdminSystem() {
       setMailPassword("");
       setS3Secret("");
       setSuccess(`${section} configuration saved.`);
+      toast.success(`${section.charAt(0).toUpperCase()}${section.slice(1)} configuration saved`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

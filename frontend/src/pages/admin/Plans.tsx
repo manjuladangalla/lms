@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { toast } from "../../lib/toast";
 import type { InstituteSettings, MembershipPlan } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Select, Table, Textarea } from "../../components/ui";
 
@@ -68,8 +69,11 @@ export default function AdminPlans() {
       setForm({ ...empty });
       setEditId(null);
       await load();
+      toast.success(editId ? "Plan updated" : "Plan created");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -80,8 +84,9 @@ export default function AdminPlans() {
     try {
       await api.delete(`/membership-plans/${id}`);
       await load();
+      toast.success("Plan deleted");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Delete failed");
+      toast.error(e instanceof ApiError ? e.message : "Delete failed");
     }
   };
 

@@ -3,6 +3,7 @@ import { api, ApiError, publicFileUrl } from "../../lib/api";
 import type { CertField, CertificateTemplate, Paged, Certificate } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Table } from "../../components/ui";
+import { toast } from "../../lib/toast";
 import { UserPicker, type PickerUser } from "../../components/UserPicker";
 
 /** A course the student finished that has no certificate yet. */
@@ -172,8 +173,11 @@ function CertificatesList() {
       setCandidates([]);
       setEligibility(null);
       await load();
+      toast.success("Certificate issued");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Issue failed");
+      const message = e instanceof ApiError ? e.message : "Issue failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -184,8 +188,9 @@ function CertificatesList() {
     try {
       await api.post(`/certificates/${id}/revoke`);
       await load();
+      toast.success("Certificate revoked");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Revoke failed");
+      toast.error(e instanceof ApiError ? e.message : "Revoke failed");
     }
   };
 
@@ -193,8 +198,9 @@ function CertificatesList() {
     try {
       await api.post(`/certificates/${id}/regenerate`, { mode: "all" });
       await load();
+      toast.success("Certificate PDFs regenerated");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Regenerate failed");
+      toast.error(e instanceof ApiError ? e.message : "Regenerate failed");
     }
   };
 
@@ -230,8 +236,11 @@ function CertificatesList() {
       if (regenerateToo) await api.post(`/certificates/${editing.id}/regenerate`, { mode: "print" });
       setEditing(null);
       await load();
+      toast.success("Certificate values saved");
     } catch (e) {
-      setEditError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setEditError(message);
+      toast.error(message);
     } finally {
       setEditBusy(false);
     }
@@ -418,6 +427,8 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [wCm, setWCm] = useState("");
+  const [hCm, setHCm] = useState("");
   const previewRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ key: string; startX: number; startY: number; fx: number; fy: number } | null>(null);
 
@@ -465,6 +476,42 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
     setTemplate((t) => (t ? { ...t, fields: { ...t.fields, [key]: { ...t.fields[key], ...patch } } } : t));
   };
 
+  // Page size is stored in PDF points; the admin works in centimetres (1 cm = 72/2.54 pt).
+  const PT_PER_CM = 72 / 2.54;
+
+  const cmOf = (pt: number) => String(Math.round((pt / PT_PER_CM) * 10) / 10);
+
+  useEffect(() => {
+    if (template) {
+      setWCm(cmOf(template.page.width));
+      setHCm(cmOf(template.page.height));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [template?.page.width, template?.page.height]);
+
+  const setPageSize = (wCm: number, hCm: number) => {
+    if (!Number.isFinite(wCm) || !Number.isFinite(hCm) || wCm < 5 || hCm < 5) return;
+    setTemplate((t) => {
+      if (!t) return t;
+      const width = Math.round(wCm * PT_PER_CM * 100) / 100;
+      const height = Math.round(hCm * PT_PER_CM * 100) / 100;
+      const rw = width / t.page.width;
+      const rh = height / t.page.height;
+      const rs = Math.min(rw, rh);
+      const fields: Record<string, CertField> = {};
+      // Scale positions with the sheet so the layout keeps its proportions.
+      for (const [key, f] of Object.entries(t.fields)) {
+        fields[key] = {
+          ...f,
+          x: Math.round(f.x * rw),
+          y: Math.round(f.y * rh),
+          size: Math.max(4, Math.round(f.size * rs * 10) / 10),
+        };
+      }
+      return { ...t, page: { width, height }, fields };
+    });
+  };
+
   const save = async () => {
     if (!template) return;
     setSaving(true);
@@ -474,8 +521,11 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
       const saved = await api.put<CertificateTemplate>("/certificates/template", template);
       setTemplate(saved);
       setMessage("Template saved. Existing certificates need ‘Regenerate’ to pick up new positions.");
+      toast.success("Print template saved");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -500,7 +550,8 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
       <div className="lg:col-span-2">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm text-muted">
-            Drag fields on the sheet so they line up with your physical pre-printed certificate ({Math.round(pw)}×{Math.round(ph)} pt).
+            Drag fields on the sheet so they line up with the certificate background — {Math.round(pw)}×{Math.round(ph)} pt
+            ({cmOf(pw)}×{cmOf(ph)} cm).
           </p>
           {!readOnly && (
             <div className="flex gap-2">
@@ -519,6 +570,13 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
           className="relative w-full select-none border-2 border-border bg-white shadow-soft"
           style={{ aspectRatio: `${pw} / ${ph}` }}
         >
+          {/* Sample certificate behind the fields so positions can be matched visually */}
+          <img
+            src="/certificate-sample.jpg"
+            alt="Certificate background"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
+          />
           <div className="pointer-events-none absolute inset-3 border border-dashed border-gray-300" />
           {Object.entries(template.fields).map(([key, f]) => {
             const value =
@@ -560,6 +618,61 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
       </div>
 
       <div>
+        <div className="mb-4 rounded-2xl border border-border bg-surface p-4">
+          <h3 className="mb-3 font-bold">Certificate size</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Width (cm)">
+              <Input
+                type="number"
+                step="0.1"
+                min="5"
+                max="100"
+                disabled={readOnly}
+                value={wCm}
+                onChange={(e) => setWCm(e.target.value)}
+                onBlur={() => {
+                  const w = parseFloat(wCm);
+                  const h = parseFloat(hCm);
+                  if (w >= 5 && h >= 5) setPageSize(w, h);
+                  else if (template) {
+                    setWCm(cmOf(template.page.width));
+                    setHCm(cmOf(template.page.height));
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                }}
+              />
+            </Field>
+            <Field label="Height (cm)">
+              <Input
+                type="number"
+                step="0.1"
+                min="5"
+                max="100"
+                disabled={readOnly}
+                value={hCm}
+                onChange={(e) => setHCm(e.target.value)}
+                onBlur={() => {
+                  const w = parseFloat(wCm);
+                  const h = parseFloat(hCm);
+                  if (w >= 5 && h >= 5) setPageSize(w, h);
+                  else if (template) {
+                    setWCm(cmOf(template.page.width));
+                    setHCm(cmOf(template.page.height));
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                }}
+              />
+            </Field>
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Match your certificate paper — A4 is 21.0 × 29.7 cm. Field positions scale with the sheet, then drag to fine-tune.
+          </p>
+        </div>
+
         <div className="rounded-2xl border border-border bg-surface p-4">
           <h3 className="mb-3 font-bold">Fields</h3>
           <div className="mb-4 flex flex-wrap gap-1.5">

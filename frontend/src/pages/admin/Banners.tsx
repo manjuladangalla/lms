@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import type { Banner } from "../../lib/types";
 import { BANNER_THEMES, bannerTheme } from "../../lib/banners";
+import { toast } from "../../lib/toast";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Select, Table, Textarea } from "../../components/ui";
 import { ImagePlus } from "lucide-react";
 
@@ -77,8 +78,11 @@ export default function AdminBanners() {
       setForm({ ...empty });
       setEditId(null);
       await load();
+      toast.success(editId ? "Banner updated" : "Banner created");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -89,8 +93,9 @@ export default function AdminBanners() {
     try {
       await api.delete(`/banners/${id}`);
       await load();
+      toast.success("Banner deleted");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Delete failed");
+      toast.error(e instanceof ApiError ? e.message : "Delete failed");
     }
   };
 

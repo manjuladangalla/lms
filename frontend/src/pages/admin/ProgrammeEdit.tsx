@@ -19,6 +19,7 @@ import {
 } from "../../components/ui";
 import { AttendanceStatusBadge, RateBadge } from "../../components/Attendance";
 import RichText from "../../components/RichText";
+import { toast } from "../../lib/toast";
 import ProgrammeAttendance from "./ProgrammeAttendance";
 
 type Tab = "curriculum" | "lessons" | "exams" | "live" | "attendance" | "assignments" | "settings";
@@ -253,14 +254,17 @@ export default function AdminProgrammeEdit() {
     }
   });
 
-  const guard = async (fn: () => Promise<unknown>) => {
+  const guard = async (fn: () => Promise<unknown>, successMessage = "Changes saved") => {
     setBusy(true);
     setError("");
     try {
       await fn();
       await load();
+      toast.success(successMessage);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Action failed");
+      const message = e instanceof ApiError ? e.message : "Action failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

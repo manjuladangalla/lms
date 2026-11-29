@@ -5,6 +5,7 @@ import { api, ApiError } from "../../lib/api";
 import type { InstituteSettings, Paged, Programme } from "../../lib/types";
 import { Alert, Badge, Button, Card, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 import { useRealtime } from "../../lib/realtime";
+import { toast } from "../../lib/toast";
 
 const emptyForm = {
   type: "course",
@@ -82,8 +83,11 @@ export default function AdminProgrammes() {
       setOpen(false);
       setForm({ ...emptyForm });
       await load();
+      toast.success("Programme created");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to create");
+      const message = e instanceof ApiError ? e.message : "Failed to create";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -94,13 +98,14 @@ export default function AdminProgrammes() {
     try {
       await api.delete(`/programmes/${id}`);
       await load();
+      toast.success("Programme deleted");
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         // Already deleted elsewhere — refresh the list
         await load();
         return;
       }
-      alert(e instanceof ApiError ? e.message : "Delete failed");
+      toast.error(e instanceof ApiError ? e.message : "Delete failed");
     }
   };
 

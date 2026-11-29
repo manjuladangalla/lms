@@ -195,7 +195,101 @@ export default function ProgrammeDetail() {
             {programme.level && <span className="text-sm text-muted">· {programme.level}</span>}
           </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{programme.title}</h1>
+        </div>
 
+        {/* Price / enrol card — right column on desktop, straight after the heading on mobile */}
+        <div className="lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+          <Card className="sticky top-24 p-6">
+            {contactOnly ? (
+              <>
+                <p className="text-3xl font-extrabold text-primary">Enquire</p>
+                <p className="mt-1 text-sm text-muted">Contact the institute for fees and batch dates.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-3xl font-extrabold text-primary">{priceHeadline}</p>
+                <p className="mt-1 text-sm text-muted">{priceBlurb}</p>
+              </>
+            )}
+            {!active && user && !isFree && !contactOnly && (
+              <>
+                <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  Members save up to 100% on this course — apply a promo code too at checkout.
+                </p>
+                <PromoQuote programmeId={programme.id} onQuote={(q) => setPromoCode(q?.promo_code ?? null)} />
+              </>
+            )}
+            {expired && (
+              <p className="mt-2 text-xs font-semibold text-danger">
+                Your access expired {enrolment?.access_expires_at ? new Date(enrolment.access_expires_at).toLocaleDateString() : ""} — re-subscribe below to renew.
+              </p>
+            )}
+
+            {error && <div className="mt-4"><Alert type="error">{error}</Alert></div>}
+
+            <div className="mt-5 flex flex-col gap-2">
+              {contactOnly ? (
+                <>
+                  <p className="rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+                    This programme is enrolled through the institute directly — reach out and our team will confirm your seat.
+                  </p>
+                  <Button onClick={() => setContactOpen(true)}>
+                    Contact us to enrol
+                  </Button>
+                </>
+              ) : active ? (
+                <Link to={`/learn/${programme.id}`} className="btn-primary">
+                  Continue Learning
+                </Link>
+              ) : enrolment?.status === "pending_verification" ? (
+                <Link to="/dashboard/payments" className="btn-ghost">
+                  Payment pending — view status
+                </Link>
+              ) : isFree && (mode === "once" || mode === "subscription") ? (
+                <Button loading={busy} onClick={enrolFree}>
+                  Enroll Free
+                </Button>
+              ) : (mode === "per_module" || mode === "per_lesson") && price <= 0 && !programme.is_free ? (
+                <p className="text-sm text-muted">
+                  Choose individual {mode === "per_module" ? "modules" : "lessons"} from the curriculum below to get started.
+                </p>
+              ) : (
+                <>
+                  <Button loading={busy} onClick={enrolManual}>
+                    {mode === "subscription" ? `Subscribe ${interval === "week" ? "weekly" : "monthly"} — Manual Transfer` : "Pay with Manual Transfer"}
+                  </Button>
+                  <Button variant="ghost" loading={busy} onClick={enrolPayPal}>
+                    Pay with PayPal
+                  </Button>
+                  {mode === "per_module" || mode === "per_lesson" ? (
+                    <p className="text-center text-xs text-muted">
+                      or unlock individual {mode === "per_module" ? "modules" : "lessons"} from the curriculum below
+                    </p>
+                  ) : null}
+                </>
+              )}
+              {!user && !contactOnly && (
+                <Button variant="ghost" onClick={() => navigate("/login")}>
+                  Login to Enroll
+                </Button>
+              )}
+            </div>
+
+            <ul className="mt-6 space-y-2 border-t border-border pt-5 text-sm text-muted">
+              {allLessons.length > 0 && <li>✓ {allLessons.length} lessons</li>}
+              {programme.materials?.length ? <li>✓ {programme.materials.length} study materials</li> : null}
+              <li>✓ Progress tracking dashboard</li>
+              <li>✓ Online exams & results</li>
+              <li>✓ QR-verified certificate</li>
+            </ul>
+
+            <div className="mt-5 rounded-xl bg-surface2 p-3 text-xs text-muted">
+              Payment gateway provider charges and transaction fees (if any) are charged separately by the payment provider.
+            </div>
+          </Card>
+        </div>
+
+        <div className="lg:col-span-2 lg:col-start-1 lg:row-start-2">
           {programme.cover_image_url && (
             <img
               src={publicFileUrl(programme.cover_image_url) || programme.cover_image_url}
@@ -352,96 +446,6 @@ export default function ProgrammeDetail() {
           </div>
         </div>
 
-        <div className="lg:col-span-1">
-          <Card className="sticky top-24 p-6">
-            {contactOnly ? (
-              <>
-                <p className="text-3xl font-extrabold text-primary">Enquire</p>
-                <p className="mt-1 text-sm text-muted">Contact the institute for fees and batch dates.</p>
-              </>
-            ) : (
-              <>
-                <p className="text-3xl font-extrabold text-primary">{priceHeadline}</p>
-                <p className="mt-1 text-sm text-muted">{priceBlurb}</p>
-              </>
-            )}
-            {!active && user && !isFree && !contactOnly && (
-              <>
-                <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  Members save up to 100% on this course — apply a promo code too at checkout.
-                </p>
-                <PromoQuote programmeId={programme.id} onQuote={(q) => setPromoCode(q?.promo_code ?? null)} />
-              </>
-            )}
-            {expired && (
-              <p className="mt-2 text-xs font-semibold text-danger">
-                Your access expired {enrolment?.access_expires_at ? new Date(enrolment.access_expires_at).toLocaleDateString() : ""} — re-subscribe below to renew.
-              </p>
-            )}
-
-            {error && <div className="mt-4"><Alert type="error">{error}</Alert></div>}
-
-            <div className="mt-5 flex flex-col gap-2">
-              {contactOnly ? (
-                <>
-                  <p className="rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
-                    This programme is enrolled through the institute directly — reach out and our team will confirm your seat.
-                  </p>
-                  <Button onClick={() => setContactOpen(true)}>
-                    Contact us to enrol
-                  </Button>
-                </>
-              ) : active ? (
-                <Link to={`/learn/${programme.id}`} className="btn-primary">
-                  Continue Learning
-                </Link>
-              ) : enrolment?.status === "pending_verification" ? (
-                <Link to="/dashboard/payments" className="btn-ghost">
-                  Payment pending — view status
-                </Link>
-              ) : isFree && (mode === "once" || mode === "subscription") ? (
-                <Button loading={busy} onClick={enrolFree}>
-                  Enroll Free
-                </Button>
-              ) : (mode === "per_module" || mode === "per_lesson") && price <= 0 && !programme.is_free ? (
-                <p className="text-sm text-muted">
-                  Choose individual {mode === "per_module" ? "modules" : "lessons"} from the curriculum below to get started.
-                </p>
-              ) : (
-                <>
-                  <Button loading={busy} onClick={enrolManual}>
-                    {mode === "subscription" ? `Subscribe ${interval === "week" ? "weekly" : "monthly"} — Manual Transfer` : "Pay with Manual Transfer"}
-                  </Button>
-                  <Button variant="ghost" loading={busy} onClick={enrolPayPal}>
-                    Pay with PayPal
-                  </Button>
-                  {mode === "per_module" || mode === "per_lesson" ? (
-                    <p className="text-center text-xs text-muted">
-                      or unlock individual {mode === "per_module" ? "modules" : "lessons"} from the curriculum below
-                    </p>
-                  ) : null}
-                </>
-              )}
-              {!user && !contactOnly && (
-                <Button variant="ghost" onClick={() => navigate("/login")}>
-                  Login to Enroll
-                </Button>
-              )}
-            </div>
-
-            <ul className="mt-6 space-y-2 border-t border-border pt-5 text-sm text-muted">
-              {allLessons.length > 0 && <li>✓ {allLessons.length} lessons</li>}
-              {programme.materials?.length ? <li>✓ {programme.materials.length} study materials</li> : null}
-              <li>✓ Progress tracking dashboard</li>
-              <li>✓ Online exams & results</li>
-              <li>✓ QR-verified certificate</li>
-            </ul>
-
-            <div className="mt-5 rounded-xl bg-surface2 p-3 text-xs text-muted">
-              Payment gateway provider charges and transaction fees (if any) are charged separately by the payment provider.
-            </div>
-          </Card>
-        </div>
       </div>
 
       <Modal open={payOpen} onClose={() => setPayOpen(false)} title="PayPal">

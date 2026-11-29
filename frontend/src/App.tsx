@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Navbar, Footer } from "./components/layout";
 import { Protected } from "./components/Protected";
+import Toaster from "./components/Toaster";
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import Home from "./pages/public/Home";
 import About from "./pages/public/About";
@@ -62,6 +63,7 @@ function PublicShell({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <>
+    <Toaster />
     <Routes>
       <Route path="/" element={<PublicShell><Home /></PublicShell>} />
       <Route path="/about" element={<PublicShell><About /></PublicShell>} />

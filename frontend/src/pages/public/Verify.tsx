@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { BadgeCheck, Calendar, Download, Hash, Printer, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
+import { BadgeCheck, Calendar, Hash, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
 import { api, publicFileUrl } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
@@ -146,20 +146,6 @@ export default function Verify() {
                   </div>
                 )}
               </div>
-              {(c.pdf_url || c.print_pdf_url) && (
-                <div className="flex flex-wrap gap-2">
-                  {c.pdf_url && (
-                    <a href={publicFileUrl(c.pdf_url) || "#"} target="_blank" rel="noreferrer" className="btn-ghost">
-                      <Download className="h-4 w-4" /> Download PDF
-                    </a>
-                  )}
-                  {c.print_pdf_url && (
-                    <a href={publicFileUrl(c.print_pdf_url) || "#"} target="_blank" rel="noreferrer" className="btn-ghost">
-                      <Printer className="h-4 w-4" /> Print version
-                    </a>
-                  )}
-                </div>
-              )}
               {c.qr_url && (
                 <div className="flex items-center gap-4 rounded-xl border border-border p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

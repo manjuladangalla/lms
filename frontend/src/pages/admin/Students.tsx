@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { toast } from "../../lib/toast";
 import type { Paged, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 
@@ -44,8 +45,11 @@ export default function AdminStudents() {
       setOpen(false);
       setForm({ ...empty });
       await load();
+      toast.success("User created");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Create failed");
+      const message = e instanceof ApiError ? e.message : "Create failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -53,10 +57,12 @@ export default function AdminStudents() {
 
   const toggleStatus = async (u: User) => {
     try {
-      await api.patch(`/users/${u.id}`, { status: u.status === "active" ? "suspended" : "active" });
+      const next = u.status === "active" ? "suspended" : "active";
+      await api.patch(`/users/${u.id}`, { status: next });
       await load();
+      toast.success(next === "suspended" ? "User suspended" : "User activated");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Update failed");
+      toast.error(e instanceof ApiError ? e.message : "Update failed");
     }
   };
 
@@ -84,8 +90,11 @@ export default function AdminStudents() {
       await api.patch(`/users/${editUser.id}`, editForm);
       setEditUser(null);
       await load();
+      toast.success("Student updated");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Update failed");
+      const message = e instanceof ApiError ? e.message : "Update failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -99,8 +108,11 @@ export default function AdminStudents() {
       await api.patch(`/users/${profileUser.id}`, profileForm);
       setProfileUser(null);
       await load();
+      toast.success("Profile updated");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Update failed");
+      const message = e instanceof ApiError ? e.message : "Update failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

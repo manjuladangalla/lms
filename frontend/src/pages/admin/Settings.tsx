@@ -3,6 +3,7 @@ import { Image, Save, Upload } from "lucide-react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import type { InstituteSettings } from "../../lib/types";
 import { useAuth } from "../../store/auth";
+import { toast } from "../../lib/toast";
 import { Alert, Button, Card, Field, Input, LoadingBlock, Textarea } from "../../components/ui";
 
 export default function AdminSettings() {
@@ -47,8 +48,11 @@ export default function AdminSettings() {
       await api.put("/settings", form);
       await refreshSettings();
       setSuccess("Institute settings saved. Site name, logo and branding update instantly.");
+      toast.success("Institute settings saved");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Save failed");
+      const message = e instanceof ApiError ? e.message : "Save failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
