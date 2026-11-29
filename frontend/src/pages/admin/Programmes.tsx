@@ -242,7 +242,7 @@ export default function AdminProgrammes() {
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Description">
+            <Field label="Description" hint="Wrap text in *asterisks* for bold, _underscores_ for italic. Emoji (including country flags) and line breaks are kept.">
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>
           </div>

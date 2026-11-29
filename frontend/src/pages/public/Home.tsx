@@ -6,6 +6,7 @@ import { bannerTheme } from "../../lib/banners";
 import { useRealtime } from "../../lib/realtime";
 import { LearnFlowDecor } from "../../components/LearnFlowDecor";
 import { Testimonials } from "../../components/Testimonials";
+import RichText from "../../components/RichText";
 import { effectiveEnrolMode } from "../../lib/enrol";
 import type { Banner, CounsellingSlot, MembershipPlan, Programme } from "../../lib/types";
 import { useAuth } from "../../store/auth";
@@ -50,7 +51,7 @@ function ProgramCard({ p, onPreview }: { p: Programme; onPreview?: (p: Programme
           {p.duration && <span>· {p.duration}</span>}
         </div>
         <h3 className="mt-2 line-clamp-2 text-base font-bold group-hover:text-primary">{p.title}</h3>
-        <p className="mt-1 line-clamp-2 text-sm text-muted">{p.summary}</p>
+        <RichText text={p.summary} maxChars={500} className="mt-1 text-sm leading-relaxed text-muted" />
         <div className="mt-4 flex items-center justify-between">
           {contactOnly ? (
             <span className="text-lg font-extrabold text-primary">Contact us</span>

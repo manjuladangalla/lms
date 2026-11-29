@@ -5,6 +5,7 @@ import { api, publicFileUrl } from "../../lib/api";
 import type { Enrolment, Programme } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Alert, Badge, Button, Card, LoadingBlock, Modal, Spinner } from "../../components/ui";
+import RichText from "../../components/RichText";
 import { PromoQuote } from "../../components/PromoQuote";
 import { HeroDecor } from "../../components/HeroDecor";
 import EnrolContactModal from "../../components/EnrolContactModal";
@@ -194,7 +195,7 @@ export default function ProgrammeDetail() {
             {programme.level && <span className="text-sm text-muted">· {programme.level}</span>}
           </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{programme.title}</h1>
-          <p className="mt-3 text-lg text-muted">{programme.summary}</p>
+          <RichText text={programme.summary} className="mt-3 text-lg text-muted" />
 
           <div className="mt-6 flex flex-wrap gap-5 text-sm text-muted">
             {programme.duration && (
@@ -246,7 +247,7 @@ export default function ProgrammeDetail() {
 
           <Card className="mt-8 p-6">
             <h2 className="text-lg font-bold">About this programme</h2>
-            <p className="mt-3 whitespace-pre-line leading-relaxed text-muted">{programme.description || programme.summary}</p>
+            <RichText text={programme.description || programme.summary} className="mt-3 leading-relaxed text-muted" />
           </Card>
 
           {programme.learn_outcomes?.length ? (

@@ -18,6 +18,7 @@ import {
   Textarea,
 } from "../../components/ui";
 import { AttendanceStatusBadge, RateBadge } from "../../components/Attendance";
+import RichText from "../../components/RichText";
 import ProgrammeAttendance from "./ProgrammeAttendance";
 
 type Tab = "curriculum" | "lessons" | "exams" | "live" | "attendance" | "assignments" | "settings";
@@ -1040,12 +1041,24 @@ export default function AdminProgrammeEdit() {
             </Field>
           </div>
           <div className="mt-4 space-y-4">
-            <Field label="Summary">
+            <Field
+              label="Summary"
+              hint="Wrap text in *asterisks* for bold, _underscores_ for italic. Line breaks and emoji (including country flags) are kept."
+            >
               <Textarea value={settingsForm.summary || ""} onChange={(e) => setSettingsForm({ ...settingsForm, summary: e.target.value })} />
             </Field>
-            <Field label="Description">
+            <Field label="Description" hint="Same formatting as the summary — *bold*, _italic_, emoji, line breaks.">
               <Textarea rows={6} value={settingsForm.description || ""} onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })} />
             </Field>
+            {(settingsForm.summary || settingsForm.description) && (
+              <div className="rounded-xl border border-border bg-surface2/40 p-4">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Preview</p>
+                <RichText
+                  text={[settingsForm.summary, settingsForm.description].filter(Boolean).join("\n\n")}
+                  className="text-sm text-muted"
+                />
+              </div>
+            )}
           </div>
           <Button
             className="mt-5"

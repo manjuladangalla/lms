@@ -8,6 +8,7 @@ import { useRealtime } from "../../lib/realtime";
 import { HeroDecor } from "../../components/HeroDecor";
 import { effectiveEnrolMode } from "../../lib/enrol";
 import { useAuth } from "../../store/auth";
+import RichText from "../../components/RichText";
 
 const copy: Record<string, { title: string; subtitle: string }> = {
   class: { title: "Classes", subtitle: "Short, focused classes to quickly pick up new skills." },
@@ -74,7 +75,7 @@ export default function Catalog({ type }: { type: "class" | "course" | "diploma"
                     {p.duration && <span>· {p.duration}</span>}
                   </div>
                   <h3 className="mt-2 font-bold group-hover:text-primary">{p.title}</h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted">{p.summary}</p>
+                  <RichText text={p.summary} className="mt-1 line-clamp-2 text-sm text-muted" />
                   <div className="mt-4 flex items-center justify-between">
                     {effectiveEnrolMode(p, settings) === "contact" ? (
                       <span className="font-extrabold text-primary">Contact us</span>
