@@ -195,15 +195,19 @@ export default function ProgrammeDetail() {
             {programme.level && <span className="text-sm text-muted">· {programme.level}</span>}
           </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{programme.title}</h1>
-          <RichText text={programme.summary} className="mt-3 text-lg text-muted" />
 
           {programme.cover_image_url && (
             <img
               src={publicFileUrl(programme.cover_image_url) || programme.cover_image_url}
               alt={programme.title}
-              className="mt-6 aspect-[16/8] w-full rounded-2xl border border-border object-cover shadow-soft"
+              className="mx-auto mt-6 block max-h-[70vh] w-auto max-w-full rounded-2xl border border-border shadow-soft"
             />
           )}
+
+          <Card className="mt-6 p-6">
+            <h2 className="text-lg font-bold">About this programme</h2>
+            <RichText text={programme.description || programme.summary} className="mt-3 leading-relaxed text-muted" />
+          </Card>
 
           <div className="mt-6 flex flex-wrap gap-5 text-sm text-muted">
             {programme.duration && (
