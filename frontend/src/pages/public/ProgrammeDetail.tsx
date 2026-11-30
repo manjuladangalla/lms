@@ -351,11 +351,6 @@ export default function ProgrammeDetail() {
             </Card>
           )}
 
-          <Card className="mt-8 p-6">
-            <h2 className="text-lg font-bold">About this programme</h2>
-            <RichText text={programme.description || programme.summary} className="mt-3 leading-relaxed text-muted" />
-          </Card>
-
           {programme.learn_outcomes?.length ? (
             <Card className="mt-6 p-6">
               <h2 className="text-lg font-bold">What you'll learn</h2>
