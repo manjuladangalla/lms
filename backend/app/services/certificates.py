@@ -78,7 +78,7 @@ def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
         "heading": "CERTIFICATE OF COMPLETION",
         "institute_name": institute_name,
         "student_name": doc.get("student_name") or "",
-        "programme_name": doc.get("programme_name") or "",
+        "programme_name": doc.get("certificate_title") or doc.get("programme_name") or "",
         "completion_date": _fmt_date(doc.get("completion_date")),
         "final_grade": f"Final Grade: {grade_str}",
         "cert_no": f"Certificate No: {doc.get('cert_no') or ''}",

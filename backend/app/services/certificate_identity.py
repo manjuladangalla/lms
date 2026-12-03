@@ -41,3 +41,29 @@ async def backfill_certificate_identity(db) -> int:
         await db.certificates.update_one({"_id": row["_id"]}, {"$set": fields})
         updated += 1
     return updated
+
+
+async def backfill_certificate_titles(db) -> int:
+    """Give older certificates the programme's configured certificate title."""
+    docs = await db.certificates.find(
+        {"$or": [{"certificate_title": {"$exists": False}}, {"certificate_title": None}]},
+        {"_id": 1, "programme_id": 1, "programme_name": 1},
+    ).to_list(length=20000)
+    if not docs:
+        return 0
+
+    pids = list({d["programme_id"] for d in docs if d.get("programme_id")})
+    programmes = await db.programmes.find(
+        {"_id": {"$in": pids}}, {"_id": 1, "title": 1, "certificate_title": 1}
+    ).to_list(length=len(pids)) if pids else []
+    by_id = {p["_id"]: p for p in programmes}
+
+    updated = 0
+    for doc in docs:
+        programme = by_id.get(doc.get("programme_id"))
+        title = ((programme or {}).get("certificate_title") or "").strip() or (programme or {}).get("title") or doc.get("programme_name")
+        if not title:
+            continue
+        await db.certificates.update_one({"_id": doc["_id"]}, {"$set": {"certificate_title": title}})
+        updated += 1
+    return updated

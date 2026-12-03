@@ -25,6 +25,7 @@ from app.models.site import (
     VerifyOut,
 )
 from app.services.cache import get_cached, set_cached
+from app.core.redis import cache_delete
 from app.services.certificates import (
     PRINT_FIELD_KEYS,
     build_print_values,
@@ -727,13 +728,14 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Student or programme not found")
 
     seq = await db.certificates.count_documents({}) + 1
-    cert_no = f"LMS-{datetime.now().year}-{seq:06d}"
+    cert_no = f"NA-{datetime.now().year}-{seq:06d}"
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_url = f"/verify/{cert_no}"
     completion = (enrolment or {}).get("completed_at") or _now()
     grade = await compute_final_grade(db, user_id, programme_id)
+    certificate_title = (programme.get("certificate_title") or "").strip() or programme["title"]
 
     doc = {
         "_id": uuid4().hex,
@@ -746,6 +748,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         "student_nic": student.get("nic_number"),
         "student_passport": student.get("passport_number"),
         "programme_name": programme["title"],
+        "certificate_title": certificate_title,
         "programme_type": programme.get("type"),
         "completion_date": completion,
         "final_grade": grade["final_grade"],
@@ -938,6 +941,22 @@ async def revoke_certificate(cert_id: str, user: dict = Depends(require_staff)):
     return MessageOut(message="Certificate revoked")
 
 
+@router.delete("/certificates/{cert_id}", response_model=MessageOut)
+async def delete_certificate(cert_id: str, user: dict = Depends(require_staff)):
+    """Remove a certificate that was issued by mistake (admin or the course owner)."""
+    db = get_db()
+    doc = await db.certificates.find_one({"_id": cert_id})
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
+    if doc.get("programme_id"):
+        await _require_programme_owner(db, user, doc["programme_id"])
+    elif user.get("role") != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the admin can delete this certificate")
+    await db.certificates.delete_one({"_id": cert_id})
+    await cache_delete(f"verify:{doc.get('cert_no')}")
+    return MessageOut(message="Certificate deleted")
+
+
 # --- Print template (positions for pre-printed certificates) ---
 
 @router.get("/certificates/template", response_model=dict)
@@ -1031,6 +1050,16 @@ async def regenerate_certificate(
     abs_verify = _abs_verify_url(verify_path)
 
     update: dict = {}
+
+    # Pick up a certificate title configured on the programme since issuance
+    if doc.get("programme_id"):
+        programme = await db.programmes.find_one({"_id": doc["programme_id"]})
+        if programme:
+            title = (programme.get("certificate_title") or "").strip()
+            if title and title != doc.get("certificate_title"):
+                doc["certificate_title"] = title
+                update["certificate_title"] = title
+
     try:
         values = build_print_values(doc, institute_name, issuer)
         qr_png = generate_qr_image(abs_verify)

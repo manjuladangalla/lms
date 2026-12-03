@@ -11,6 +11,8 @@ class ProgrammeIn(BaseModel):
     summary: str = ""
     description: str = ""
     cover_image_url: str | None = None
+    # Title printed on certificates (falls back to the programme title)
+    certificate_title: str | None = None
     # Public intro video (YouTube link or uploaded file) — viewable without login/payment
     intro_video_url: str | None = None
     category: str | None = None

@@ -106,6 +106,7 @@ export interface Programme {
   summary?: string;
   description?: string;
   cover_image_url?: string | null;
+  certificate_title?: string | null;
   intro_video_url?: string | null;
   category?: string | null;
   level?: string | null;

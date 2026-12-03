@@ -962,6 +962,18 @@ export default function AdminProgrammeEdit() {
             </Field>
             <div className="sm:col-span-2">
               <Field
+                label="Certificate course title"
+                hint="Printed on the certificate instead of the programme name — e.g. “The Intermediate Course in English”. Leave empty to use the programme name."
+              >
+                <Input
+                  value={settingsForm.certificate_title || ""}
+                  placeholder={programme.title}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, certificate_title: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className="sm:col-span-2">
+              <Field
                 label="Cover / intro image"
                 hint="Shown on home page cards, catalogue and the programme header. Uploading or removing saves immediately."
               >
