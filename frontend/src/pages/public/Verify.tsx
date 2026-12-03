@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { BadgeCheck, Calendar, Hash, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
+import { BadgeCheck, Calendar, Hash, IdCard, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
 import { api, publicFileUrl } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
@@ -116,6 +116,24 @@ export default function Verify() {
                     <div>
                       <p className="text-xs text-muted">Student Number</p>
                       <p className="font-semibold">{c.student_number}</p>
+                    </div>
+                  </div>
+                )}
+                {c.student_nic && (
+                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
+                    <IdCard className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted">NIC Number</p>
+                      <p className="font-semibold">{c.student_nic}</p>
+                    </div>
+                  </div>
+                )}
+                {!c.student_nic && c.student_passport && (
+                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
+                    <IdCard className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted">Passport Number</p>
+                      <p className="font-semibold">{c.student_passport}</p>
                     </div>
                   </div>
                 )}

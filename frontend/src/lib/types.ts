@@ -606,6 +606,8 @@ export interface Certificate {
   cert_no: string;
   student_name: string;
   student_number?: string | null;
+  student_nic?: string | null;
+  student_passport?: string | null;
   programme_name: string;
   programme_type?: string;
   completion_date?: string;

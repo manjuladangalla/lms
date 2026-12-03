@@ -743,6 +743,8 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         "programme_id": programme_id,
         "student_name": student["name"],
         "student_number": student.get("student_number"),
+        "student_nic": student.get("nic_number"),
+        "student_passport": student.get("passport_number"),
         "programme_name": programme["title"],
         "programme_type": programme.get("type"),
         "completion_date": completion,
