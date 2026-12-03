@@ -152,6 +152,7 @@ export default function AdminProgrammeEdit() {
     summary: settingsForm.summary || "",
     description: settingsForm.description || "",
     cover_image_url: settingsForm.cover_image_url ?? null,
+    certificate_title: (settingsForm.certificate_title || "").trim() || null,
     intro_video_url: settingsForm.intro_video_url || null,
     category: settingsForm.category,
     level: settingsForm.level,
