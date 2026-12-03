@@ -272,6 +272,13 @@ export default function AdminSettings() {
           <Field label="Certificate issuer name" hint="Defaults to site name">
             <Input value={form.certificate_issuer || ""} onChange={(e) => setForm({ ...form, certificate_issuer: e.target.value })} />
           </Field>
+          <Field label="Public site URL" hint="Used in certificate QR codes — e.g. https://nexusacademy.lk">
+            <Input
+              value={form.site_url || ""}
+              placeholder="https://nexusacademy.lk"
+              onChange={(e) => setForm({ ...form, site_url: e.target.value })}
+            />
+          </Field>
           <Field label="Footer text">
             <Input value={form.footer_text || ""} onChange={(e) => setForm({ ...form, footer_text: e.target.value })} />
           </Field>

@@ -18,6 +18,8 @@ class CertificateUpdateIn(BaseModel):
     """Per-certificate print value overrides (blank string clears an override)."""
 
     print_values: dict[str, str] = {}
+    # Correct the issue/completion date printed on the certificate
+    completion_date: datetime | None = None
 
 
 class CertificateRegenerateIn(BaseModel):
@@ -62,6 +64,8 @@ class SettingsIn(BaseModel):
     home_hero_title: str = ""
     home_hero_subtitle: str = ""
     certificate_issuer: str = ""
+    # Public site root used in certificate QR codes, e.g. https://nexusacademy.lk
+    site_url: str = ""
     # "self" = students enrol & pay themselves; "contact" = contact-us-only, staff enrols
     enrolment_mode: Literal["self", "contact"] = "self"
     # Floating WhatsApp button (leave number empty to hide)

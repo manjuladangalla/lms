@@ -672,6 +672,16 @@ def _abs_verify_url(verify_path: str) -> str:
     return f"{base}{verify_path}" if base else verify_path
 
 
+def _verify_page_url(settings_doc: dict) -> str:
+    """Full URL of the public verification page (used in QR codes)."""
+    from app.core.config import settings
+
+    root = (settings_doc.get("site_url") or settings.public_api_url or "").strip().rstrip("/")
+    if root.endswith("/api/v1"):
+        root = root[: -len("/api/v1")]
+    return f"{root}/verify" if root else "/verify"
+
+
 async def _get_print_template(db) -> dict:
     stored = await db.settings.find_one({"_id": "certificate_print"})
     return merge_template(stored)
@@ -728,11 +738,11 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Student or programme not found")
 
     seq = await db.certificates.count_documents({}) + 1
-    cert_no = f"NA-{datetime.now().year}-{seq:06d}"
+    cert_no = f"NLPA/{datetime.now().year}/ENG/{seq:04d}"
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
-    verify_url = f"/verify/{cert_no}"
+    verify_url = _verify_page_url(settings_doc)
     completion = (enrolment or {}).get("completed_at") or _now()
     grade = await compute_final_grade(db, user_id, programme_id)
     certificate_title = (programme.get("certificate_title") or "").strip() or programme["title"]
@@ -765,7 +775,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
     doc["print_values"] = {}
     doc["print_pdf_url"] = None
 
-    abs_verify = _abs_verify_url(verify_url)
+    abs_verify = _abs_verify_url(verify_url) if verify_url.startswith("/") else verify_url
     try:
         values = build_print_values(doc, institute_name, issuer)
         template = await _get_print_template(db)
@@ -1017,8 +1027,11 @@ async def update_certificate_values(cert_id: str, body: CertificateUpdateIn, use
             merged[key] = text
         else:
             merged.pop(key, None)
-    await db.certificates.update_one({"_id": cert_id}, {"$set": {"print_values": merged}})
-    doc.update({"print_values": merged})
+    update: dict = {"print_values": merged}
+    if body.completion_date is not None:
+        update["completion_date"] = body.completion_date
+    await db.certificates.update_one({"_id": cert_id}, {"$set": update})
+    doc.update(update)
     await _refresh_verify_cache(db, doc)
     return serialize(doc)
 
@@ -1046,10 +1059,10 @@ async def regenerate_certificate(
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
-    verify_path = doc.get("verify_url") or f"/verify/{doc.get('cert_no')}"
-    abs_verify = _abs_verify_url(verify_path)
+    verify_page = _verify_page_url(settings_doc)
+    abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
 
-    update: dict = {}
+    update: dict = {"verify_url": verify_page}
 
     # Pick up a certificate title configured on the programme since issuance
     if doc.get("programme_id"):
@@ -1100,14 +1113,13 @@ async def regenerate_certificate(
     return serialize(doc)
 
 
-@router.get("/verify/{cert_no}", response_model=VerifyOut)
-async def verify_certificate(cert_no: str):
+async def _verify_lookup(db, cert_no: str) -> VerifyOut:
+    cert_no = (cert_no or "").strip().upper()
     cache_key = f"verify:{cert_no}"
     cached = await get_cached(cache_key)
     if cached:
         return cached
-    db = get_db()
-    doc = await db.certificates.find_one({"cert_no": cert_no.upper()})
+    doc = await db.certificates.find_one({"cert_no": cert_no})
     if not doc:
         result = VerifyOut(valid=False, certificate=None, message="Certificate not found")
     elif doc.get("status") == "revoked":
@@ -1126,3 +1138,14 @@ async def verify_certificate(cert_no: str):
         result = VerifyOut(valid=True, certificate=cert, message="Certificate is valid")
     await set_cached(cache_key, result.model_dump(), ttl=600)
     return result
+
+
+@router.get("/verify", response_model=VerifyOut)
+async def verify_certificate_query(cert_no: str = Query(..., min_length=1)):
+    """Verify by query string — supports register numbers containing slashes."""
+    return await _verify_lookup(get_db(), cert_no)
+
+
+@router.get("/verify/{cert_no}", response_model=VerifyOut)
+async def verify_certificate(cert_no: str):
+    return await _verify_lookup(get_db(), cert_no)

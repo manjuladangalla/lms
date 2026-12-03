@@ -25,7 +25,7 @@ export default function Verify() {
     setError("");
     setResult(null);
     try {
-      const r = await api.get<VerifyResp>(`/verify/${encodeURIComponent(no.trim().toUpperCase())}`);
+      const r = await api.get<VerifyResp>(`/verify?cert_no=${encodeURIComponent(no.trim().toUpperCase())}`);
       setResult(r);
     } catch (e) {
       setError("Verification service unavailable");
