@@ -1,10 +1,11 @@
 """Certificate generation: QR code + system PDF + pre-printed (print-mode) PDF."""
 import io
 from datetime import date, datetime
+from pathlib import Path
 
 import qrcode
 from reportlab.lib.colors import HexColor, white
-from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.pagesizes import A4, landscape, letter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
@@ -13,6 +14,10 @@ from app.services.storage import upload_bytes
 # Landscape letter (matches reportlab landscape(letter)) — coordinate space used by
 # the admin template designer (frontend preview scales this same box).
 PAGE_W, PAGE_H = landscape(letter)
+
+# Cleaned sample certificate artwork (A4 portrait), used for the downloadable PDF.
+SAMPLE_BG = Path(__file__).resolve().parent.parent / "assets" / "certificate-blank.jpg"
+SAMPLE_PX_W, SAMPLE_PX_H = 1130, 1599
 
 DEFAULT_PRINT_TEMPLATE: dict = {
     "page": {"width": PAGE_W, "height": PAGE_H},
@@ -149,6 +154,70 @@ def generate_certificate_print_pdf(
     return buf.getvalue()
 
 
+def _generate_sample_pdf(
+    *,
+    cert_no: str,
+    student_name: str,
+    programme_name: str,
+    completion_date: datetime | date | None,
+    qr_image: bytes | None,
+) -> bytes:
+    """Draw the student's details onto the sample certificate artwork (A4 portrait).
+
+    Text positions are expressed in the artwork's pixel grid (1130×1599) and scaled
+    to the A4 page, so the layout matches the printed sample exactly.
+    """
+    w, h = A4
+    sx, sy = w / SAMPLE_PX_W, h / SAMPLE_PX_H
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
+
+    # Verification QR — cover the sample QR with a white card + navy frame, then draw it
+    qx, qy = 118 * sx, h - 1430 * sy
+    qw, qh = 156 * sx, 159 * sy
+    if qr_image:
+        c.setFillColor(white)
+        c.setStrokeColor(HexColor("#102C5C"))
+        c.setLineWidth(3)
+        c.rect(qx, qy, qw, qh, fill=1, stroke=1)
+        pad = 8 * sx
+        c.drawImage(
+            ImageReader(io.BytesIO(qr_image)),
+            qx + pad,
+            qy + pad,
+            width=qw - 2 * pad,
+            height=qh - 2 * pad,
+        )
+
+    # Student name (bold serif, centred above the gold rule)
+    name_size = 24.0
+    while name_size > 13 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
+        name_size -= 0.5
+    c.setFillColor(HexColor("#141414"))
+    c.setFont("Times-Bold", name_size)
+    c.drawCentredString(w / 2, h - 854 * sy, student_name)
+
+    # Programme (navy, centred)
+    prog_size = 17.0
+    while prog_size > 10 and c.stringWidth(programme_name, "Times-Bold", prog_size) > w - 150:
+        prog_size -= 0.5
+    c.setFillColor(HexColor("#102642"))
+    c.setFont("Times-Bold", prog_size)
+    c.drawCentredString(w / 2, h - 971 * sy, programme_name)
+
+    # Date + certificate number (bottom-left, matching the sample)
+    c.setFillColor(HexColor("#1E1E1E"))
+    c.setFont("Times-Roman", 11.5)
+    c.drawString(118 * sx, h - 1505 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
+    c.drawString(118 * sx, h - 1543 * sy, f"Certificate No: {cert_no}")
+
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
 def generate_certificate_pdf(
     *,
     cert_no: str,
@@ -161,6 +230,17 @@ def generate_certificate_pdf(
     final_grade: float | None = None,
     qr_image: bytes | None = None,
 ) -> bytes:
+    """Downloadable certificate. Uses the sample artwork when available, otherwise
+    falls back to the plain reportlab design."""
+    if SAMPLE_BG.exists():
+        return _generate_sample_pdf(
+            cert_no=cert_no,
+            student_name=student_name,
+            programme_name=programme_name,
+            completion_date=completion_date,
+            qr_image=qr_image,
+        )
+
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=landscape(letter))
     w, h = landscape(letter)
