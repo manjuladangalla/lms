@@ -22,6 +22,9 @@ W, H = A4
 LEFT = 62
 RIGHT = W - 62
 CONTENT_W = RIGHT - LEFT
+# header text sits to the right of the logo so they never overlap
+HEADER_X = LEFT + 52
+HEADER_CX = (HEADER_X + RIGHT) / 2
 
 
 def _fmt_date(value) -> str:
@@ -105,14 +108,14 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 14.5)
-    c.drawCentredString(W / 2, H - 64, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
+    c.drawCentredString(HEADER_CX, H - 64, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 8.3)
-    c.drawCentredString(W / 2, H - 79, "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862")
-    c.drawCentredString(W / 2, H - 91, "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka")
+    c.drawCentredString(HEADER_CX, H - 79, "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862")
+    c.drawCentredString(HEADER_CX, H - 91, "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka")
     c.drawCentredString(
-        W / 2, H - 103,
+        HEADER_CX, H - 103,
         "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025   |   Email: nexuslpa@gmail.com   |   web: nexusacademy.lk",
     )
 
@@ -228,6 +231,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
