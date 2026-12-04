@@ -103,9 +103,9 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.drawImage(str(LETTERHEAD), 0, 0, width=W, height=H)
 
     # ---------------- header ----------------
-    logo_size = 48
+    logo_size = 60
     if LOGO.exists():
-        c.drawImage(str(LOGO), (W - logo_size) / 2, H - 66, width=logo_size, height=logo_size, mask="auto")
+        c.drawImage(str(LOGO), (W - logo_size) / 2, H - 76, width=logo_size, height=logo_size, mask="auto")
 
     name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
@@ -117,24 +117,24 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 14.5)
-    c.drawCentredString(W / 2, H - 88, name_text)
+    c.drawCentredString(W / 2, H - 98, name_text)
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 8.3)
-    c.drawCentredString(W / 2, H - 103, reg_text)
-    c.drawCentredString(W / 2, H - 115, addr_text)
-    c.drawCentredString(W / 2, H - 127, contact_text)
+    c.drawCentredString(W / 2, H - 113, reg_text)
+    c.drawCentredString(W / 2, H - 125, addr_text)
+    c.drawCentredString(W / 2, H - 137, contact_text)
 
     # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(LEFT, H - 138, RIGHT, H - 138)
+    c.line(LEFT, H - 148, RIGHT, H - 148)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 141, RIGHT, H - 141)
+    c.line(LEFT, H - 151, RIGHT, H - 151)
 
     # ---------------- reference / date ----------------
-    y = H - 159
+    y = H - 169
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
@@ -238,6 +238,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
