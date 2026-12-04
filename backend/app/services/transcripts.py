@@ -103,8 +103,9 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.drawImage(str(LETTERHEAD), 0, 0, width=W, height=H)
 
     # ---------------- header ----------------
+    logo_size = 48
     if LOGO.exists():
-        c.drawImage(str(LOGO), LEFT, H - 98, width=40, height=40, mask="auto")
+        c.drawImage(str(LOGO), (W - logo_size) / 2, H - 66, width=logo_size, height=logo_size, mask="auto")
 
     name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
@@ -116,31 +117,24 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 14.5)
-    c.drawCentredString(HEADER_CX, H - 64, name_text)
+    c.drawCentredString(W / 2, H - 88, name_text)
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 8.3)
-    c.drawCentredString(HEADER_CX, H - 79, reg_text)
-    c.drawCentredString(HEADER_CX, H - 91, addr_text)
-    c.drawCentredString(HEADER_CX, H - 103, contact_text)
+    c.drawCentredString(W / 2, H - 103, reg_text)
+    c.drawCentredString(W / 2, H - 115, addr_text)
+    c.drawCentredString(W / 2, H - 127, contact_text)
 
-    # Rule runs from the logo's left edge to the end of the widest header line
-    widest = max(
-        c.stringWidth(name_text, "Helvetica-Bold", 14.5),
-        c.stringWidth(reg_text, "Helvetica", 8.3),
-        c.stringWidth(addr_text, "Helvetica", 8.3),
-        c.stringWidth(contact_text, "Helvetica", 8.3),
-    )
-    rule_end = HEADER_CX + widest / 2
+    # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(LEFT, H - 114, rule_end, H - 114)
+    c.line(LEFT, H - 138, RIGHT, H - 138)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 117, rule_end, H - 117)
+    c.line(LEFT, H - 141, RIGHT, H - 141)
 
     # ---------------- reference / date ----------------
-    y = H - 135
+    y = H - 159
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
