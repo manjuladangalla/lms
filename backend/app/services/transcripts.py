@@ -85,7 +85,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     # ---------------- header ----------------
     if LOGO.exists():
-        c.drawImage(str(LOGO), LEFT, H - 106, width=40, height=40, mask="auto")
+        c.drawImage(str(LOGO), LEFT, H - 98, width=40, height=40, mask="auto")
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 13)
