@@ -121,10 +121,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(LEFT, H - 114, RIGHT, H - 114)
+    c.line(HEADER_X, H - 114, RIGHT, H - 114)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 117, RIGHT, H - 117)
+    c.line(HEADER_X, H - 117, RIGHT, H - 117)
 
     # ---------------- reference / date ----------------
     y = H - 135
@@ -231,6 +231,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
