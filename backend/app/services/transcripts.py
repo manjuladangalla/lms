@@ -65,11 +65,24 @@ def _paragraph(
     color=INK,
     width: float = CONTENT_W,
     x: float = LEFT,
+    justify: bool = False,
 ) -> float:
     c.setFillColor(color)
     c.setFont(font, size)
-    for line in _wrap(c, text, font, size, width):
+    lines = _wrap(c, text, font, size, width)
+    space = c.stringWidth(" ", font, size)
+    for idx, line in enumerate(lines):
         y -= leading
+        if justify and idx < len(lines) - 1:
+            words = line.split()
+            if len(words) > 1:
+                natural = c.stringWidth(" ".join(words), font, size)
+                extra = (width - natural) / (len(words) - 1)
+                cursor = x
+                for w in words:
+                    c.drawString(cursor, y, w)
+                    cursor += c.stringWidth(w, font, size) + space + extra
+                continue
         c.drawString(x, y, line)
     return y
 
@@ -133,10 +146,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     y -= 22
     text = (
-        f"This is to certify that {name} (bearing NIC No: {nic}, Registration No: {reg_no}) has "
+        f"This is to certify that {name} bearing NIC No: {nic}, Registration No: {reg_no} has "
         f"successfully completed {course} conducted by Nexus Language and Psychology Academy (Pvt) Ltd."
     )
-    y = _paragraph(c, text, y) - 8
+    y = _paragraph(c, text, y, justify=True) - 8
 
     y = _paragraph(c, "The course outline was as follows:", y, font="Times-Bold") - 2
 
@@ -161,60 +174,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         f"Speaking, Listening, Reading, and Writing skills (Effective Date of Completion: "
         f"{_fmt_date(cert.get('completion_date'))}).",
         y,
+        justify=True,
     ) - 6
 
-    y = _paragraph(c, f"This statement is issued at the request of {name}.", y) - 10
-
-    # ---------------- assessment results ----------------
-    grades = {str(m.get("module")): m.get("grade") for m in (cert.get("module_grades") or [])}
-    rows = [(m.get("module") or "", m.get("hours"), m.get("grade", grades.get(str(m.get("module"))))) for m in modules]
-    rows = [r for r in rows if r[2] is not None]
-    if rows:
-        y -= 14
-        c.setFillColor(NAVY)
-        c.setFont("Helvetica-Bold", 9.5)
-        c.drawString(LEFT, y, "Assessment results")
-        c.setStrokeColor(GOLD)
-        c.setLineWidth(1)
-        c.line(LEFT, y - 4, LEFT + 120, y - 4)
-
-        row_h = 15
-        y -= 10
-        header_top = y
-        c.setFillColor(NAVY)
-        c.rect(LEFT, y - row_h, CONTENT_W, row_h, fill=1, stroke=0)
-        c.setFillColor(HexColor("#FFFFFF"))
-        c.setFont("Helvetica-Bold", 8.4)
-        c.drawString(LEFT + 8, y - 11.5, "MODULE")
-        c.drawRightString(RIGHT - 58, y - 11.5, "HOURS")
-        c.drawRightString(RIGHT - 8, y - 11.5, "RESULT")
-        y -= row_h
-
-        for module_title, hours, grade in rows:
-            c.setStrokeColor(HexColor("#D6DAE2"))
-            c.setLineWidth(0.5)
-            c.line(LEFT, y - row_h, RIGHT, y - row_h)
-            c.setFillColor(INK)
-            c.setFont("Times-Roman", 9.2)
-            c.drawString(LEFT + 8, y - 11.5, str(module_title))
-            c.setFont("Times-Roman", 9.2)
-            c.drawRightString(RIGHT - 58, y - 11.5, f"{int(hours)}" if hours else "—")
-            c.setFont("Times-Bold", 9.2)
-            c.drawRightString(RIGHT - 8, y - 11.5, f"{grade}%")
-            y -= row_h
-
-        if cert.get("final_grade") is not None:
-            c.setFillColor(HexColor("#F3F4F6"))
-            c.rect(LEFT, y - row_h, CONTENT_W, row_h, fill=1, stroke=0)
-            c.setFillColor(NAVY)
-            c.setFont("Helvetica-Bold", 8.8)
-            c.drawString(LEFT + 8, y - 11.5, "OVERALL")
-            c.drawRightString(RIGHT - 8, y - 11.5, f"{cert.get('final_grade')}%")
-            y -= row_h
-
-        c.setStrokeColor(NAVY)
-        c.setLineWidth(0.8)
-        c.rect(LEFT, y, CONTENT_W, header_top - y, fill=0, stroke=1)
+    y = _paragraph(c, f"This statement is issued at the request of {name}.", y, justify=True) - 10
 
     # ---------------- signature block ----------------
     sig_y = 112
