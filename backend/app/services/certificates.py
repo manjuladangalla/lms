@@ -81,7 +81,7 @@ def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
         "programme_name": doc.get("certificate_title") or doc.get("programme_name") or "",
         "completion_date": _fmt_date(doc.get("completion_date")),
         "final_grade": f"Final Grade: {grade_str}",
-        "cert_no": f"Certificate No: {doc.get('cert_no') or ''}",
+        "cert_no": f"Registration No: {doc.get('cert_no') or ''}",
         "issuer": f"Authorized by: {issuer}" if issuer else "",
     }
     for key in PRINT_FIELD_KEYS:
@@ -211,7 +211,7 @@ def _generate_sample_pdf(
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 11.5)
     c.drawString(118 * sx, h - 1505 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
-    c.drawString(118 * sx, h - 1543 * sy, f"Certificate No: {cert_no}")
+    c.drawString(118 * sx, h - 1543 * sy, f"Registration No: {cert_no}")
 
     c.showPage()
     c.save()
