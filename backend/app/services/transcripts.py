@@ -10,8 +10,8 @@ from reportlab.pdfgen import canvas
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LETTERHEAD = ASSETS / "letterhead.jpg"
+LOGO = ASSETS / "logo.png"
 SIGNATURE = ASSETS / "signature.png"
-SEAL = ASSETS / "seal.png"
 
 NAVY = HexColor("#13284D")
 GOLD = HexColor("#B08A3E")
@@ -84,6 +84,9 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.drawImage(str(LETTERHEAD), 0, 0, width=W, height=H)
 
     # ---------------- header ----------------
+    if LOGO.exists():
+        c.drawImage(str(LOGO), LEFT, H - 106, width=40, height=40, mask="auto")
+
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 13)
     c.drawCentredString(W / 2, H - 62, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
@@ -215,8 +218,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     # ---------------- signature block ----------------
     sig_y = 112
-    if SEAL.exists():
-        c.drawImage(str(SEAL), LEFT + 208, sig_y - 22, width=74, height=74, mask="auto")
     if SIGNATURE.exists():
         try:
             img = ImageReader(str(SIGNATURE))

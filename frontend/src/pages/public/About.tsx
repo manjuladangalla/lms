@@ -133,8 +133,8 @@ export default function About() {
               <h2 className="mt-4 text-2xl font-extrabold">A government-registered academy</h2>
               <p className="mt-3 text-muted">
                 Nexus Language and Psychology Academy (Private) Limited is registered under the Companies Act No. 07 of
-                2007, Sri Lanka — <strong className="font-semibold text-ink">Reg. No. PV 00378862</strong>. Certified
-                copies of our registration are available from the Registrar of Companies.
+                2007, Sri Lanka — <strong className="font-semibold text-ink">Reg. No. PV 00378862</strong>. Our
+                Certificate of Incorporation (Form 2A) issued by the Registrar of Companies is available to view.
               </p>
               <a
                 href="/br-certificate.pdf"
@@ -154,7 +154,7 @@ export default function About() {
             >
               <img
                 src="/br-certificate-header.png"
-                alt="Registrar of Companies verification — Nexus Language and Psychology Academy (PV 00378862)"
+                alt="Certificate of Incorporation — Nexus Language and Psychology Academy (PV 00378862)"
                 className="w-full object-cover transition group-hover:scale-[1.02]"
                 loading="lazy"
               />
