@@ -106,25 +106,38 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     if LOGO.exists():
         c.drawImage(str(LOGO), LEFT, H - 98, width=40, height=40, mask="auto")
 
+    name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
+    reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
+    addr_text = "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka"
+    contact_text = (
+        "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025   |   "
+        "Email: nexuslpa@gmail.com   |   web: nexusacademy.lk"
+    )
+
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 14.5)
-    c.drawCentredString(HEADER_CX, H - 64, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
+    c.drawCentredString(HEADER_CX, H - 64, name_text)
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 8.3)
-    c.drawCentredString(HEADER_CX, H - 79, "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862")
-    c.drawCentredString(HEADER_CX, H - 91, "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka")
-    c.drawCentredString(
-        HEADER_CX, H - 103,
-        "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025   |   Email: nexuslpa@gmail.com   |   web: nexusacademy.lk",
-    )
+    c.drawCentredString(HEADER_CX, H - 79, reg_text)
+    c.drawCentredString(HEADER_CX, H - 91, addr_text)
+    c.drawCentredString(HEADER_CX, H - 103, contact_text)
 
+    # Rule runs from the logo's left edge to the end of the widest header line
+    widest = max(
+        c.stringWidth(name_text, "Helvetica-Bold", 14.5),
+        c.stringWidth(reg_text, "Helvetica", 8.3),
+        c.stringWidth(addr_text, "Helvetica", 8.3),
+        c.stringWidth(contact_text, "Helvetica", 8.3),
+    )
+    rule_end = min(RIGHT, HEADER_CX + widest / 2)
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(HEADER_X, H - 114, RIGHT, H - 114)
+    c.line(LEFT, H - 114, rule_end, H - 114)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(HEADER_X, H - 117, RIGHT, H - 117)
+    c.line(LEFT, H - 117, rule_end, H - 117)
 
     # ---------------- reference / date ----------------
     y = H - 135
