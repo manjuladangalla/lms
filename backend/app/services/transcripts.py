@@ -131,7 +131,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.stringWidth(addr_text, "Helvetica", 8.3),
         c.stringWidth(contact_text, "Helvetica", 8.3),
     )
-    rule_end = min(RIGHT, HEADER_CX + widest / 2)
+    rule_end = HEADER_CX + widest / 2
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
     c.line(LEFT, H - 114, rule_end, H - 114)
@@ -244,6 +244,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
