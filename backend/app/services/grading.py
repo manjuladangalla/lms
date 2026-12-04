@@ -73,6 +73,50 @@ def compute_totals(attempt: dict, questions: list[dict]) -> dict:
     return {"obtained": obtained, "pending": pending, "total": sum(float(q.get("marks", 1) or 1) for q in questions)}
 
 
+async def compute_module_grades(db, user_id: str, programme_id: str) -> list[dict]:
+    """Per-module (subject) result for the certificate — average of that module's
+    graded assignments and exam attempts."""
+    subjects = await db.subjects.find({"programme_id": programme_id}).sort("sort_order", 1).to_list(100)
+    if not subjects:
+        return []
+
+    subs = await db.assignment_submissions.find(
+        {"user_id": user_id, "programme_id": programme_id, "status": "graded"}
+    ).to_list(500)
+    attempts = await db.exam_attempts.find(
+        {
+            "user_id": user_id,
+            "programme_id": programme_id,
+            "status": {"$in": ["graded", "published"]},
+            "percentage": {"$ne": None},
+        }
+    ).to_list(500)
+    exams = await db.exams.find({"programme_id": programme_id}, {"_id": 1, "subject_id": 1}).to_list(500)
+    exam_subject = {e["_id"]: e.get("subject_id") for e in exams}
+
+    out = []
+    for subject in subjects:
+        pcts: list[float] = []
+        for sub in subs:
+            if sub.get("subject_id") == subject["_id"]:
+                max_marks = float(sub.get("max_marks") or 100) or 100
+                pcts.append(min(100.0, (float(sub.get("score") or 0) / max_marks) * 100))
+        best: dict[str, float] = {}
+        for attempt in attempts:
+            if exam_subject.get(attempt.get("exam_id")) == subject["_id"]:
+                eid = attempt["exam_id"]
+                best[eid] = max(best.get(eid, 0.0), float(attempt.get("percentage") or 0))
+        pcts.extend(best.values())
+        out.append(
+            {
+                "module": subject.get("title") or "",
+                "hours": subject.get("hours"),
+                "grade": round(sum(pcts) / len(pcts), 1) if pcts else None,
+            }
+        )
+    return out
+
+
 async def compute_final_grade(db, user_id: str, programme_id: str) -> dict:
     """Weighted final grade: assignment% × assignment_weight + exam% × exam_weight.
 

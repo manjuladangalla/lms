@@ -75,7 +75,7 @@ export default function AdminProgrammeEdit() {
   const [busy, setBusy] = useState(false);
 
   const [subjModal, setSubjModal] = useState(false);
-  const [subjForm, setSubjForm] = useState({ title: "", description: "", is_free_preview: false, start_at: "", due_at: "", price: 0 });
+  const [subjForm, setSubjForm] = useState({ title: "", description: "", is_free_preview: false, start_at: "", due_at: "", price: 0, hours: 0 });
 
   const [lessonModal, setLessonModal] = useState(false);
   const [lessonForm, setLessonForm] = useState({
@@ -1160,9 +1160,14 @@ export default function AdminProgrammeEdit() {
           <p className="text-xs text-muted">
             Leave empty for no lock. Lesson dates override this window. Times are local; stored as UTC.
           </p>
-          <Field label="Module price" hint="Used when the programme pricing mode is Per module">
-            <Input type="number" min={0} value={subjForm.price} onChange={(e) => setSubjForm({ ...subjForm, price: Number(e.target.value) })} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Planned hours" hint="Shown in the curriculum and on module results">
+              <Input type="number" min={0} value={subjForm.hours} onChange={(e) => setSubjForm({ ...subjForm, hours: Number(e.target.value) })} />
+            </Field>
+            <Field label="Module price" hint="Used when the programme pricing mode is Per module">
+              <Input type="number" min={0} value={subjForm.price} onChange={(e) => setSubjForm({ ...subjForm, price: Number(e.target.value) })} />
+            </Field>
+          </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={subjForm.is_free_preview} onChange={(e) => setSubjForm({ ...subjForm, is_free_preview: e.target.checked })} />
             Free preview
@@ -1183,10 +1188,11 @@ export default function AdminProgrammeEdit() {
                   start_at: toIso(subjForm.start_at),
                   due_at: toIso(subjForm.due_at),
                   price: Number(subjForm.price) || 0,
+                  hours: Number(subjForm.hours) || 0,
                 })
               );
               setSubjModal(false);
-              setSubjForm({ title: "", description: "", is_free_preview: false, start_at: "", due_at: "", price: 0 });
+              setSubjForm({ title: "", description: "", is_free_preview: false, start_at: "", due_at: "", price: 0, hours: 0 });
             }}
           >
             Add

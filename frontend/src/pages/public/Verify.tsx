@@ -140,8 +140,8 @@ export default function Verify() {
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                   <Award className="h-4 w-4 text-primary" />
                   <div>
-                    <p className="text-xs text-muted">Programme</p>
-                    <p className="font-semibold">{c.programme_name}</p>
+                    <p className="text-xs text-muted">Course</p>
+                    <p className="font-semibold">{c.certificate_title || c.programme_name}</p>
                     {c.programme_type && <p className="text-xs capitalize text-muted">{c.programme_type}</p>}
                   </div>
                 </div>
@@ -164,6 +164,34 @@ export default function Verify() {
                   </div>
                 )}
               </div>
+
+              {c.module_grades && c.module_grades.length > 0 && (
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <div className="border-b border-border bg-surface2/60 px-4 py-2.5">
+                    <p className="text-sm font-bold">Module results</p>
+                  </div>
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-xs uppercase tracking-wide text-muted">
+                      <tr>
+                        <th className="px-4 py-2 font-semibold">Module</th>
+                        <th className="px-4 py-2 font-semibold">Hours</th>
+                        <th className="px-4 py-2 text-right font-semibold">Grade</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {c.module_grades.map((m) => (
+                        <tr key={m.module}>
+                          <td className="px-4 py-2 font-medium">{m.module}</td>
+                          <td className="px-4 py-2 text-muted">{m.hours != null ? m.hours : "—"}</td>
+                          <td className="px-4 py-2 text-right font-semibold">
+                            {m.grade != null ? `${m.grade}%` : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               {c.qr_url && (
                 <div className="flex items-center gap-4 rounded-xl border border-border p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

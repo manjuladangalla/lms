@@ -84,6 +84,7 @@ export interface Subject {
   start_at?: string | null;
   due_at?: string | null;
   price?: number;
+  hours?: number | null;
   resources?: Material[];
   lessons?: Lesson[];
 }
@@ -610,6 +611,7 @@ export interface Certificate {
   student_number?: string | null;
   student_nic?: string | null;
   student_passport?: string | null;
+  certificate_title?: string | null;
   programme_name: string;
   programme_type?: string;
   completion_date?: string;
@@ -620,6 +622,7 @@ export interface Certificate {
   pdf_url?: string | null;
   print_pdf_url?: string | null;
   print_values?: Record<string, string | null> | null;
+  module_grades?: { module: string; hours?: number | null; grade: number | null }[] | null;
   verify_url?: string | null;
   programme?: { id: string; title: string } | null;
 }

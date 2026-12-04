@@ -46,6 +46,8 @@ class SubjectIn(BaseModel):
     description: str = ""
     sort_order: int = 0
     is_free_preview: bool = False
+    # Planned module time (hours) — shown in the curriculum and on results
+    hours: float | None = Field(default=None, ge=0, le=2000)
     # Optional module time frame — applies only when set by admin/lecturer
     start_at: datetime | None = None
     due_at: datetime | None = None

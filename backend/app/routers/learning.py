@@ -35,7 +35,7 @@ from app.services.certificates import (
     issue_certificate_assets,
     merge_template,
 )
-from app.services.grading import compute_final_grade, compute_totals, grade_question, needs_manual_grade
+from app.services.grading import compute_final_grade, compute_module_grades, compute_totals, grade_question, needs_manual_grade
 from app.services.progress import (
     can_access_lesson,
     has_programme_access,
@@ -745,6 +745,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
     verify_url = _verify_page_url(settings_doc)
     completion = (enrolment or {}).get("completed_at") or _now()
     grade = await compute_final_grade(db, user_id, programme_id)
+    module_grades = await compute_module_grades(db, user_id, programme_id)
     certificate_title = (programme.get("certificate_title") or "").strip() or programme["title"]
 
     doc = {
@@ -759,6 +760,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         "student_passport": student.get("passport_number"),
         "programme_name": programme["title"],
         "certificate_title": certificate_title,
+        "module_grades": module_grades,
         "programme_type": programme.get("type"),
         "completion_date": completion,
         "final_grade": grade["final_grade"],
@@ -1072,6 +1074,11 @@ async def regenerate_certificate(
             if title and title != doc.get("certificate_title"):
                 doc["certificate_title"] = title
                 update["certificate_title"] = title
+        if doc.get("user_id"):
+            modules = await compute_module_grades(db, doc["user_id"], doc["programme_id"])
+            if modules:
+                doc["module_grades"] = modules
+                update["module_grades"] = modules
 
     try:
         values = build_print_values(doc, institute_name, issuer)

@@ -376,6 +376,9 @@ export default function ProgrammeDetail() {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface2/60 px-5 py-3">
                     <span className="font-semibold">
                       {s.title} {s.is_free_preview && <Badge status="pending">Free preview</Badge>}
+                      {s.hours ? (
+                        <span className="ml-2 text-sm font-normal text-muted">· {s.hours} hours</span>
+                      ) : null}
                       {mode === "per_module" && (s.price ?? 0) > 0 && !sOwned && (
                         <span className="ml-2 text-sm font-normal text-muted">
                           {currency} {s.price}
