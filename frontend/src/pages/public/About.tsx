@@ -66,7 +66,7 @@ export default function About() {
           <div className="relative mx-auto w-full max-w-sm">
             <div className="absolute -inset-3 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/25 via-transparent to-primary2/25 blur-2xl" />
             <img
-              src="/team/upul-dasanayaka.jpg"
+              src="/team/upul-dasanayaka-2026.jpg"
               alt="Upul Dasanayaka — Managing Director and Senior English Lecturer"
               className="aspect-[4/5] w-full rounded-3xl border border-border object-cover shadow-soft"
               loading="lazy"
@@ -176,3 +176,4 @@ export default function About() {
     </div>
   );
 }
+
