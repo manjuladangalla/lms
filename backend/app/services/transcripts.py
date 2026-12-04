@@ -110,31 +110,30 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
     addr_text = "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka"
-    contact_text = (
-        "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025   |   "
-        "Email: nexuslpa@gmail.com   |   web: nexusacademy.lk"
-    )
+    contact_1 = "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025"
+    contact_2 = "Email: nexuslpa@gmail.com   |   web: nexusacademy.lk"
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 14.5)
     c.drawCentredString(W / 2, H - 138, name_text)
 
     c.setFillColor(MUTED)
-    c.setFont("Helvetica", 8.3)
-    c.drawCentredString(W / 2, H - 153, reg_text)
-    c.drawCentredString(W / 2, H - 165, addr_text)
-    c.drawCentredString(W / 2, H - 177, contact_text)
+    c.setFont("Helvetica-Bold", 9.3)
+    c.drawCentredString(W / 2, H - 154, reg_text)
+    c.drawCentredString(W / 2, H - 167, addr_text)
+    c.drawCentredString(W / 2, H - 180, contact_1)
+    c.drawCentredString(W / 2, H - 193, contact_2)
 
     # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(LEFT, H - 188, RIGHT, H - 188)
+    c.line(LEFT, H - 204, RIGHT, H - 204)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 191, RIGHT, H - 191)
+    c.line(LEFT, H - 207, RIGHT, H - 207)
 
     # ---------------- reference / date ----------------
-    y = H - 209
+    y = H - 225
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
@@ -238,6 +237,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
