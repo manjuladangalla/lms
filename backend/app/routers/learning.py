@@ -2,7 +2,7 @@ import random
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_admin, require_staff
@@ -36,6 +36,7 @@ from app.services.certificates import (
     merge_template,
 )
 from app.services.grading import compute_final_grade, compute_module_grades, compute_totals, grade_question, needs_manual_grade
+from app.services.transcripts import generate_transcript_pdf
 from app.services.progress import (
     can_access_lesson,
     has_programme_access,
@@ -1151,6 +1152,42 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
 async def verify_certificate_query(cert_no: str = Query(..., min_length=1)):
     """Verify by query string — supports register numbers containing slashes."""
     return await _verify_lookup(get_db(), cert_no)
+
+
+@router.get("/verify/transcript")
+async def verify_transcript(cert_no: str = Query(..., min_length=1)):
+    """Transcript / course-completion letter (PDF) for a verified certificate."""
+    db = get_db()
+    doc = await db.certificates.find_one({"cert_no": (cert_no or "").strip().upper()})
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
+    if doc.get("status") == "revoked":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Certificate has been revoked")
+
+    modules = []
+    if doc.get("programme_id"):
+        subjects = (
+            await db.subjects.find({"programme_id": doc["programme_id"]}).sort("sort_order", 1).to_list(100)
+        )
+        for subject in subjects:
+            lessons = (
+                await db.lessons.find({"subject_id": subject["_id"]}).sort("sort_order", 1).to_list(100)
+            )
+            modules.append(
+                {
+                    "module": subject.get("title"),
+                    "hours": subject.get("hours"),
+                    "lessons": [l.get("title") for l in lessons],
+                }
+            )
+
+    pdf = generate_transcript_pdf(cert=doc, modules=modules)
+    filename = f"{(doc.get('cert_no') or 'transcript').replace('/', '-')}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
 
 
 @router.get("/verify/{cert_no}", response_model=VerifyOut)
