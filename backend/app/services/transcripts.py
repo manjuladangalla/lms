@@ -77,12 +77,15 @@ def _paragraph(
             words = line.split()
             if len(words) > 1:
                 natural = c.stringWidth(" ".join(words), font, size)
-                extra = (width - natural) / (len(words) - 1)
-                cursor = x
-                for w in words:
-                    c.drawString(cursor, y, w)
-                    cursor += c.stringWidth(w, font, size) + space + extra
-                continue
+                # Skip justification when the line is much shorter than the column
+                # (usually because the next word is very long) — avoids huge gaps.
+                if natural >= width * 0.86:
+                    extra = (width - natural) / (len(words) - 1)
+                    cursor = x
+                    for w in words:
+                        c.drawString(cursor, y, w)
+                        cursor += c.stringWidth(w, font, size) + space + extra
+                    continue
         c.drawString(x, y, line)
     return y
 
@@ -101,27 +104,27 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.drawImage(str(LOGO), LEFT, H - 98, width=40, height=40, mask="auto")
 
     c.setFillColor(NAVY)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawCentredString(W / 2, H - 62, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
+    c.setFont("Helvetica-Bold", 14.5)
+    c.drawCentredString(W / 2, H - 64, "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD")
 
     c.setFillColor(MUTED)
-    c.setFont("Helvetica", 7.4)
-    c.drawCentredString(W / 2, H - 75, "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862")
-    c.drawCentredString(W / 2, H - 86, "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka")
+    c.setFont("Helvetica", 8.3)
+    c.drawCentredString(W / 2, H - 79, "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862")
+    c.drawCentredString(W / 2, H - 91, "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka")
     c.drawCentredString(
-        W / 2, H - 97,
+        W / 2, H - 103,
         "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025   |   Email: nexuslpa@gmail.com   |   web: nexusacademy.lk",
     )
 
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.6)
-    c.line(LEFT, H - 107, RIGHT, H - 107)
+    c.line(LEFT, H - 114, RIGHT, H - 114)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 110, RIGHT, H - 110)
+    c.line(LEFT, H - 117, RIGHT, H - 117)
 
     # ---------------- reference / date ----------------
-    y = H - 128
+    y = H - 135
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
@@ -157,7 +160,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     for idx, module in enumerate(modules, start=1):
         title = module.get("module") or ""
         hours = module.get("hours")
-        suffix = f"  ({int(hours)} hours)" if hours else ""
+        suffix = ""
         y = _paragraph(c, f"{idx}) {title}{suffix}", y, font="Times-Bold", color=NAVY, leading=13.8)
         y -= 2
 
@@ -225,6 +228,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
