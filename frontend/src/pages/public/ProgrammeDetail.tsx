@@ -12,6 +12,16 @@ import EnrolContactModal from "../../components/EnrolContactModal";
 import { effectiveEnrolMode } from "../../lib/enrol";
 import { ApiError } from "../../lib/api";
 
+/** 1000 → "16 h 40 min", 400 → "6 h 40 min", 45 → "45 min". */
+function formatDuration(minutes?: number | null): string {
+  const m = Math.round(Number(minutes) || 0);
+  if (m <= 0) return "";
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  if (!h) return `${rem} min`;
+  return rem ? `${h} h ${rem} min` : `${h} h`;
+}
+
 export default function ProgrammeDetail() {
   const { slug } = useParams();
   const { user, settings } = useAuth();
@@ -432,7 +442,7 @@ export default function ProgrammeDetail() {
                                   {(l.price ?? 0) > 0 ? `Unlock ${currency} ${l.price}` : "Unlock free"}
                                 </button>
                               ))}
-                            <span className="text-xs text-muted">{l.duration_min} min</span>
+                            <span className="text-xs text-muted">{formatDuration(l.duration_min)}</span>
                           </span>
                         </li>
                       );
