@@ -158,13 +158,14 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         title = module.get("module") or ""
         hours = module.get("hours")
         suffix = f"  ({int(hours)} hours)" if hours else ""
-        y = _paragraph(c, f"{idx}) {title}{suffix}", y, font="Times-Bold", color=NAVY, leading=12.8)
+        y = _paragraph(c, f"{idx}) {title}{suffix}", y, font="Times-Bold", color=NAVY, leading=13.8)
 
         for lesson in module.get("lessons") or []:
-            y = _paragraph(c, f"•  {lesson}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=11.7)
+            y = _paragraph(c, f"•  {lesson}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13.8)
 
         for detail in module.get("details") or []:
-            y = _paragraph(c, f"•  {detail}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13)
+            y = _paragraph(c, f"•  {detail}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13.8)
+        y -= 3
 
     total_hours = sum(float(m.get("hours") or 0) for m in modules) or 150
     y -= 4
@@ -223,4 +224,5 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
