@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { BadgeCheck, Calendar, FileText, Hash, IdCard, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
+import { BadgeCheck, Calendar, FileText, IdCard, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
 import { api, publicFileUrl, API_BASE } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
@@ -97,7 +97,7 @@ export default function Verify() {
             <div className="space-y-4 p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted">Certificate No</p>
+                  <p className="text-xs uppercase tracking-wide text-muted">Registration No</p>
                   <p className="text-lg font-extrabold">{c.cert_no}</p>
                 </div>
                 <Badge status={c.status} />
@@ -110,15 +110,6 @@ export default function Verify() {
                     <p className="font-semibold">{c.student_name}</p>
                   </div>
                 </div>
-                {c.student_number && (
-                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
-                    <Hash className="h-4 w-4 text-primary" />
-                    <div>
-                      <p className="text-xs text-muted">Student Number</p>
-                      <p className="font-semibold">{c.student_number}</p>
-                    </div>
-                  </div>
-                )}
                 {c.student_nic && (
                   <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                     <IdCard className="h-4 w-4 text-primary" />
@@ -219,3 +210,4 @@ export default function Verify() {
     </div>
   );
 }
+

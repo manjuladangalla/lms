@@ -141,7 +141,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     # ---------------- statement ----------------
     name = cert.get("student_name") or ""
     nic = cert.get("student_nic") or "—"
-    reg_no = cert.get("student_number") or cert.get("cert_no") or ""
+    reg_no = cert.get("cert_no") or cert.get("student_number") or ""
     course = cert.get("certificate_title") or cert.get("programme_name") or ""
 
     y -= 22
