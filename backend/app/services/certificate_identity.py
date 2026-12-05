@@ -67,3 +67,38 @@ async def backfill_certificate_titles(db) -> int:
         await db.certificates.update_one({"_id": doc["_id"]}, {"$set": {"certificate_title": title}})
         updated += 1
     return updated
+
+
+async def backfill_student_register_numbers(db) -> int:
+    """Align each student's number with their certificate register number (NLPA/...).
+
+    Only replaces auto-generated STU- numbers, so a number already set by hand or by
+    an earlier certificate is left untouched.
+    """
+    certs = (
+        await db.certificates.find(
+            {"user_id": {"$exists": True}, "cert_no": {"$regex": "^NLPA/"}},
+            {"user_id": 1, "cert_no": 1, "issued_at": 1},
+        )
+        .sort("issued_at", 1)
+        .to_list(length=10000)
+    )
+    if not certs:
+        return 0
+
+    updated = 0
+    seen: set[str] = set()
+    for cert in certs:
+        uid = cert.get("user_id")
+        if not uid or uid in seen:
+            continue
+        seen.add(uid)
+        user = await db.users.find_one({"_id": uid}, {"student_number": 1})
+        if not user:
+            continue
+        number = (user.get("student_number") or "").strip()
+        if not number or number.upper().startswith("STU-"):
+            await db.users.update_one({"_id": uid}, {"$set": {"student_number": cert["cert_no"]}})
+            updated += 1
+        await db.certificates.update_many({"user_id": uid}, {"$set": {"student_number": cert["cert_no"]}})
+    return updated

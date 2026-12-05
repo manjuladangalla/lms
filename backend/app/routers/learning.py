@@ -740,6 +740,15 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
 
     seq = await db.certificates.count_documents({}) + 1
     cert_no = f"NLPA/{datetime.now().year}/ENG/{seq:04d}"
+
+    # The register number becomes the student's number (keeps one identifier everywhere).
+    current_number = (student.get("student_number") or "").strip()
+    if not current_number or current_number.upper().startswith("STU-"):
+        await db.users.update_one(
+            {"_id": user_id}, {"$set": {"student_number": cert_no, "updated_at": _now()}}
+        )
+        student["student_number"] = cert_no
+
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name

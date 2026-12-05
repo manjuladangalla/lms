@@ -69,6 +69,11 @@ class UserAdminUpdate(BaseModel):
     bio: str | None = Field(default=None, max_length=1000)
     nic_number: str | None = Field(default=None, max_length=32)
     passport_number: str | None = Field(default=None, max_length=32)
+    driving_licence_number: str | None = Field(default=None, max_length=32)
+    # Photos of the identity documents (uploaded via /upload)
+    nic_image_url: str | None = Field(default=None, max_length=2000)
+    passport_image_url: str | None = Field(default=None, max_length=2000)
+    driving_licence_image_url: str | None = Field(default=None, max_length=2000)
 
 
 def clean_identity(value: str | None) -> str | None:

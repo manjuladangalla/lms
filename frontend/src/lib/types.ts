@@ -16,6 +16,10 @@ export interface User {
   student_number?: string | null;
   nic_number?: string | null;
   passport_number?: string | null;
+  driving_licence_number?: string | null;
+  nic_image_url?: string | null;
+  passport_image_url?: string | null;
+  driving_licence_image_url?: string | null;
   created_at?: string;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, publicFileUrl } from "../../lib/api";
 import { toast } from "../../lib/toast";
 import type { Paged, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
@@ -19,7 +19,17 @@ export default function AdminStudents() {
   const [profileUser, setProfileUser] = useState<User | null>(null);
   const [profileForm, setProfileForm] = useState({ specialty: "", bio: "" });
   const [editUser, setEditUser] = useState<User | null>(null);
-  const [editForm, setEditForm] = useState({ name: "", phone: "", nic_number: "", passport_number: "" });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    phone: "",
+    nic_number: "",
+    passport_number: "",
+    driving_licence_number: "",
+    nic_image_url: "",
+    passport_image_url: "",
+    driving_licence_image_url: "",
+  });
+  const [docUploading, setDocUploading] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -78,8 +88,32 @@ export default function AdminStudents() {
       phone: u.phone || "",
       nic_number: u.nic_number || "",
       passport_number: u.passport_number || "",
+      driving_licence_number: u.driving_licence_number || "",
+      nic_image_url: u.nic_image_url || "",
+      passport_image_url: u.passport_image_url || "",
+      driving_licence_image_url: u.driving_licence_image_url || "",
     });
     setEditUser(u);
+  };
+
+  type DocKind = "nic" | "passport" | "driving";
+  const uploadDoc = async (kind: DocKind, file: File) => {
+    setDocUploading(kind);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("prefix", "students/documents");
+      const res = await api.upload<{ url: string }>("/upload", fd);
+      const field =
+        kind === "nic" ? "nic_image_url" : kind === "passport" ? "passport_image_url" : "driving_licence_image_url";
+      setEditForm((f) => ({ ...f, [field]: res.url }));
+      toast.success("Document uploaded — click Save to keep it");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Upload failed");
+    } finally {
+      setDocUploading("");
+    }
   };
 
   const saveEdit = async () => {
@@ -233,6 +267,74 @@ export default function AdminStudents() {
                 placeholder="e.g. N1234567"
               />
             </Field>
+            <Field label="Driving licence number" hint="Optional — leave blank if not issued.">
+              <Input
+                maxLength={32}
+                value={editForm.driving_licence_number}
+                onChange={(e) => setEditForm({ ...editForm, driving_licence_number: e.target.value })}
+                placeholder="e.g. B1234567"
+              />
+            </Field>
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-semibold">Identity document photos</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {([
+                { kind: "nic" as const, label: "NIC photo", field: "nic_image_url" as const },
+                { kind: "passport" as const, label: "Passport photo", field: "passport_image_url" as const },
+                { kind: "driving" as const, label: "Driving licence photo", field: "driving_licence_image_url" as const },
+              ]).map((doc) => {
+                const value = editForm[doc.field];
+                return (
+                  <div key={doc.kind} className="rounded-xl border border-border p-2">
+                    <p className="mb-1.5 text-xs font-semibold text-muted">{doc.label}</p>
+                    {value ? (
+                      <a href={publicFileUrl(value) || "#"} target="_blank" rel="noreferrer">
+                        <img
+                          src={publicFileUrl(value) || ""}
+                          alt={doc.label}
+                          className="h-24 w-full rounded-lg border border-border object-cover"
+                        />
+                      </a>
+                    ) : (
+                      <div className="grid h-24 place-items-center rounded-lg border border-dashed border-border text-[11px] text-muted">
+                        No photo
+                      </div>
+                    )}
+                    <div className="mt-2 flex gap-1.5">
+                      <label
+                        className={`btn-ghost flex-1 cursor-pointer justify-center px-2 py-1 text-xs ${
+                          docUploading ? "pointer-events-none opacity-60" : ""
+                        }`}
+                      >
+                        {docUploading === doc.kind ? "Uploading…" : "Upload"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) uploadDoc(doc.kind, f);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {value && (
+                        <button
+                          type="button"
+                          className="btn-ghost px-2 py-1 text-xs"
+                          onClick={() => setEditForm({ ...editForm, [doc.field]: "" })}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-muted">Photos are stored with the student record and visible to staff only.</p>
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">

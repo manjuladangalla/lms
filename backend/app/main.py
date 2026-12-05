@@ -46,7 +46,11 @@ async def lifespan(app: FastAPI):
         print(f"[warn] seed skipped: {exc}")
     # Copy NIC / passport onto certificates issued before identity was stored
     try:
-        from app.services.certificate_identity import backfill_certificate_identity, backfill_certificate_titles
+        from app.services.certificate_identity import (
+            backfill_certificate_identity,
+            backfill_certificate_titles,
+            backfill_student_register_numbers,
+        )
 
         filled = await backfill_certificate_identity(get_db())
         if filled:
@@ -54,6 +58,9 @@ async def lifespan(app: FastAPI):
         titled = await backfill_certificate_titles(get_db())
         if titled:
             print(f"[migrate] set certificate title on {titled} certificate(s)")
+        numbered = await backfill_student_register_numbers(get_db())
+        if numbered:
+            print(f"[migrate] aligned {numbered} student number(s) with their certificate register number")
     except Exception as exc:
         print(f"[warn] certificate identity backfill skipped: {exc}")
     await ensure_bucket()
