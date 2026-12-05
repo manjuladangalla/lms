@@ -8,3 +8,6 @@ __pycache__/
 uv.lock.bak
 .pytest_cache/
 .ruff_cache/
+
+# local uploads
+backend/uploads/
