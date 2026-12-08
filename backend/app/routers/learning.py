@@ -876,7 +876,8 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_url = _verify_page_url(settings_doc)
-    completion = (enrolment or {}).get("completed_at") or _now()
+    # Date of issue = the day the certificate is first generated; regeneration keeps it.
+    completion = _now()
     grade = await compute_final_grade(db, user_id, programme_id)
     module_grades = await compute_module_grades(db, user_id, programme_id)
     certificate_title = (programme.get("certificate_title") or "").strip() or programme["title"]
