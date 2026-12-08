@@ -39,17 +39,38 @@ def is_locked(schedule: dict, now: datetime | None = None) -> bool:
 async def recompute_enrolment_progress(db, enrolment: dict) -> dict:
     pid = enrolment["programme_id"]
     uid = enrolment["user_id"]
-    total = await db.lessons.count_documents({"programme_id": pid})
-    done = await db.lesson_progress.count_documents(
-        {"user_id": uid, "programme_id": pid, "status": "completed"}
+    # Only count progress for lessons that still exist in the programme — deleted
+    # lessons leave orphaned progress rows that used to push the percentage > 100.
+    lesson_ids = [
+        l["_id"] for l in await db.lessons.find({"programme_id": pid}, {"_id": 1}).to_list(length=10000)
+    ]
+    total = len(lesson_ids)
+    done = (
+        await db.lesson_progress.count_documents(
+            {"user_id": uid, "lesson_id": {"$in": lesson_ids}, "status": "completed"}
+        )
+        if lesson_ids
+        else 0
     )
+    done = min(done, total)
     percent = int(round((done / total) * 100)) if total else 0
+    percent = min(100, percent)
     update = {"progress_percent": percent, "total_lessons": total, "completed_lessons": done}
     if percent >= 100 and total > 0:
         update["completed_at"] = enrolment.get("completed_at") or datetime.now(timezone.utc)
     await db.enrolments.update_one({"_id": enrolment["_id"]}, {"$set": update})
     enrolment.update(update)
     return enrolment
+
+
+async def repair_overfull_progress(db) -> int:
+    """Recalculate enrolments whose stored progress exceeded 100 %."""
+    fixed = 0
+    cursor = db.enrolments.find({"progress_percent": {"$gt": 100}})
+    for enrolment in await cursor.to_list(length=10000):
+        await recompute_enrolment_progress(db, enrolment)
+        fixed += 1
+    return fixed
 
 
 async def active_membership(db, user_id: str) -> dict | None:
