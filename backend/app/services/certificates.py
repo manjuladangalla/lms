@@ -159,34 +159,49 @@ NAVY = HexColor("#102C5C")
 FB_BLUE = HexColor("#1877F2")
 WA_GREEN = HexColor("#25D366")
 YT_RED = HexColor("#FF0000")
+BAND = HexColor("#13284D")
+GOLD_ICON = HexColor("#E7C46B")
 
 
-def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 6.6) -> None:
-    """Small monochrome/coloured contact icons drawn with primitives."""
+def _icon(
+    c: canvas.Canvas,
+    kind: str,
+    x: float,
+    y: float,
+    s: float = 6.6,
+    colour=None,
+    glyph=None,
+) -> None:
+    """Small contact icons drawn with primitives.
+
+    Without `colour` the brand colours are used. With `colour` (and optional
+    `glyph`) the icon is drawn monochrome — used on the navy footer band.
+    """
+    main = colour or NAVY
+    inner = glyph or white
     if kind == "globe":
-        c.setStrokeColor(NAVY)
+        c.setStrokeColor(main)
         c.setLineWidth(0.6)
         c.circle(x + s / 2, y + s / 2, s / 2, stroke=1, fill=0)
         c.line(x, y + s / 2, x + s, y + s / 2)
         c.ellipse(x + s * 0.18, y, x + s * 0.82, y + s, stroke=1, fill=0)
     elif kind == "phone":
-        c.setStrokeColor(NAVY)
+        c.setStrokeColor(main)
         c.setLineWidth(1.3)
         c.setLineCap(1)
         c.line(x + 1, y + s - 1, x + s - 1, y + 1)
-        c.setFillColor(NAVY)
+        c.setFillColor(main)
         c.circle(x + 1, y + s - 1, 0.8, stroke=0, fill=1)
         c.circle(x + s - 1, y + 1, 0.8, stroke=0, fill=1)
     elif kind == "whatsapp":
-        c.setStrokeColor(WA_GREEN)
+        c.setStrokeColor(main)
         c.setLineWidth(0.8)
         c.circle(x + s / 2, y + s / 2, s / 2, stroke=1, fill=0)
-        c.setStrokeColor(WA_GREEN)
         c.setLineWidth(1.0)
         c.setLineCap(1)
         c.line(x + s * 0.30, y + s * 0.72, x + s * 0.72, y + s * 0.30)
     elif kind == "pin":
-        c.setFillColor(NAVY)
+        c.setFillColor(main)
         c.circle(x + s / 2, y + s * 0.66, s * 0.30, stroke=0, fill=1)
         path = c.beginPath()
         path.moveTo(x + s / 2, y)
@@ -194,18 +209,18 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 6.6) -> No
         path.lineTo(x + s * 0.80, y + s * 0.50)
         path.close()
         c.drawPath(path, fill=1, stroke=0)
-        c.setFillColor(white)
+        c.setFillColor(inner)
         c.circle(x + s / 2, y + s * 0.66, s * 0.11, stroke=0, fill=1)
     elif kind == "facebook":
-        c.setFillColor(FB_BLUE)
+        c.setFillColor(main)
         c.circle(x + s / 2, y + s / 2, s / 2, stroke=0, fill=1)
-        c.setFillColor(white)
+        c.setFillColor(inner)
         c.setFont("Helvetica-Bold", s * 0.8)
         c.drawCentredString(x + s / 2, y + s * 0.20, "f")
     elif kind == "youtube":
-        c.setFillColor(YT_RED)
+        c.setFillColor(main)
         c.roundRect(x, y + s * 0.18, s, s * 0.64, s * 0.18, stroke=0, fill=1)
-        c.setFillColor(white)
+        c.setFillColor(inner)
         path = c.beginPath()
         path.moveTo(x + s * 0.38, y + s * 0.28)
         path.lineTo(x + s * 0.38, y + s * 0.72)
@@ -215,7 +230,7 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 6.6) -> No
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    """Single-line contact strip under the date block."""
+    """Navy contact band at the bottom of the certificate with white text."""
     items = [
         ("globe", footer.get("web")),
         ("phone", footer.get("hotline")),
@@ -232,21 +247,31 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     if not entries:
         return
 
-    icon = 7.2
-    gap = 8.0
-    size = 7.4
-    while size > 4.6:
-        total = sum(icon + 2.4 + c.stringWidth(text, "Helvetica", size) + gap for _, text in entries)
-        if total <= x1 - x0:
+    # band
+    c.saveState()
+    c.setFillColor(BAND)
+    c.setFillAlpha(0.94)
+    c.roundRect(52.0, 22.0, 492.0, 24.0, 5.0, stroke=0, fill=1)
+    c.restoreState()
+    c.setStrokeColor(HexColor("#C9A24B"))
+    c.setLineWidth(0.6)
+    c.line(56.0, 46.4, 540.0, 46.4)
+
+    icon = 8.2
+    gap = 9.0
+    size = 8.2
+    while size > 5.0:
+        total = sum(icon + 2.6 + c.stringWidth(text, "Helvetica", size) + gap for _, text in entries)
+        if total <= 470:
             break
         size -= 0.1
 
-    y = 216.0
-    cursor = x0
+    y = 30.5
+    cursor = 62.0
     for kind, text in entries:
-        _icon(c, kind, cursor, y - 0.9, icon)
-        cursor += icon + 2.4
-        c.setFillColor(INFO)
+        _icon(c, kind, cursor, y - 1.2, icon, colour=GOLD_ICON, glyph=BAND)
+        cursor += icon + 2.6
+        c.setFillColor(white)
         c.setFont("Helvetica", size)
         c.drawString(cursor, y, text)
         cursor += c.stringWidth(text, "Helvetica", size) + gap
