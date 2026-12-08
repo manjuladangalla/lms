@@ -71,6 +71,11 @@ async def _ensure_indexes() -> None:
     await db.session_attendance.create_index([("session_id", 1), ("user_id", 1)], unique=True)
     await db.session_attendance.create_index([("programme_id", 1), ("user_id", 1)])
     await db.session_attendance.create_index("user_id")
+    # Manually recorded module results (admin/lecturer entry)
+    await db.manual_results.create_index(
+        [("user_id", 1), ("programme_id", 1), ("subject_id", 1)], unique=True
+    )
+    await db.manual_results.create_index("programme_id")
     await db.assignments.create_index([("programme_id", 1), ("subject_id", 1)])
     await db.assignment_submissions.create_index([("assignment_id", 1), ("user_id", 1)], unique=True)
     await db.assignment_submissions.create_index("programme_id")

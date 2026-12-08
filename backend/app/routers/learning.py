@@ -12,6 +12,7 @@ from app.models.content import (
     ExamIn,
     ExamStartIn,
     GradeAttemptIn,
+    ManualResultIn,
     QuestionBulkIn,
     QuestionIn,
     SaveAnswerIn,
@@ -545,6 +546,87 @@ async def list_attempts_for_staff(
         a["student"] = {"id": u["_id"], "name": u["name"], "email": u["email"]} if u else None
         a["exam"] = {"id": e["_id"], "title": e["title"]} if e else None
     return Page[dict](items=items, total=total, page=page, size=size)
+
+
+@router.get("/programmes/{pid}/results")
+async def programme_results(pid: str, staff: dict = Depends(require_staff)):
+    """Roster + modules + manually recorded results for the programme."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    subjects = await db.subjects.find({"programme_id": programme["_id"]}).sort("sort_order", 1).to_list(100)
+    enrols = await db.enrolments.find({"programme_id": programme["_id"], "status": "active"}).to_list(2000)
+    uids = list({e["user_id"] for e in enrols if e.get("user_id")})
+    users = await db.users.find({"_id": {"$in": uids}}).to_list(len(uids)) if uids else []
+    manual = await db.manual_results.find({"programme_id": programme["_id"]}).to_list(5000)
+    by_key = {(m["user_id"], m["subject_id"]): m.get("score") for m in manual}
+
+    modules = [
+        {"id": s["_id"], "title": s.get("title"), "hours": s.get("hours")}
+        for s in subjects
+    ]
+    students = []
+    for u in users:
+        students.append(
+            {
+                "id": u["_id"],
+                "name": u.get("name"),
+                "student_number": u.get("student_number"),
+                "scores": {s["_id"]: by_key.get((u["_id"], s["_id"])) for s in subjects},
+            }
+        )
+    students.sort(key=lambda x: (x["name"] or "").lower())
+    return {"programme": {"id": programme["_id"], "title": programme.get("title")}, "modules": modules, "students": students}
+
+
+@router.put("/programmes/{pid}/results")
+async def record_manual_result(pid: str, body: ManualResultIn, staff: dict = Depends(require_staff)):
+    """Record (or correct) a student's module result without an online submission."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    student = await db.users.find_one({"_id": body.user_id})
+    subject = await db.subjects.find_one({"_id": body.subject_id, "programme_id": programme["_id"]})
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
+    if not subject:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Module does not belong to this programme")
+    enrolment = await db.enrolments.find_one({"user_id": body.user_id, "programme_id": programme["_id"]})
+    if not enrolment:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student is not enrolled in this programme")
+
+    now = _now()
+    await db.manual_results.update_one(
+        {"user_id": body.user_id, "programme_id": programme["_id"], "subject_id": body.subject_id},
+        {
+            "$set": {
+                "score": float(body.score),
+                "recorded_by": staff["_id"],
+                "recorded_by_name": staff.get("name"),
+                "updated_at": now,
+            },
+            "$setOnInsert": {"_id": uuid4().hex, "created_at": now},
+        },
+        upsert=True,
+    )
+    try:
+        await try_auto_issue_certificate(db, body.user_id, programme["_id"])
+    except Exception:  # noqa: BLE001 — never block the result on certificate generation
+        pass
+    return {"ok": True, "user_id": body.user_id, "subject_id": body.subject_id, "score": body.score}
+
+
+@router.delete("/programmes/{pid}/results")
+async def clear_manual_result(
+    pid: str,
+    user_id: str = Query(...),
+    subject_id: str = Query(...),
+    staff: dict = Depends(require_staff),
+):
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    result = await db.manual_results.delete_one(
+        {"user_id": user_id, "programme_id": programme["_id"], "subject_id": subject_id}
+    )
+    return {"ok": True, "deleted": result.deleted_count}
 
 
 @router.get("/grading/queue", response_model=Page[dict])

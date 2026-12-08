@@ -149,6 +149,12 @@ class GradeAttemptIn(BaseModel):
     publish: bool = False
 
 
+class ManualResultIn(BaseModel):
+    user_id: str = Field(min_length=1)
+    subject_id: str = Field(min_length=1)
+    score: float = Field(ge=0, le=100)
+
+
 class AssignmentIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = ""

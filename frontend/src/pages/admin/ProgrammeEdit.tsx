@@ -21,8 +21,9 @@ import { AttendanceStatusBadge, RateBadge } from "../../components/Attendance";
 import RichText from "../../components/RichText";
 import { toast } from "../../lib/toast";
 import ProgrammeAttendance from "./ProgrammeAttendance";
+import ProgrammeResults from "./ProgrammeResults";
 
-type Tab = "curriculum" | "lessons" | "exams" | "live" | "attendance" | "assignments" | "settings";
+type Tab = "curriculum" | "lessons" | "exams" | "live" | "attendance" | "results" | "assignments" | "settings";
 
 const toLocalInput = (iso?: string | null): string => {
   if (!iso) return "";
@@ -67,7 +68,7 @@ export default function AdminProgrammeEdit() {
   const [programme, setProgramme] = useState<Programme | null>(null);
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = searchParams.get("tab") as Tab | null;
-    const valid: Tab[] = ["curriculum", "lessons", "exams", "live", "attendance", "assignments", "settings"];
+    const valid: Tab[] = ["curriculum", "lessons", "exams", "live", "attendance", "results", "assignments", "settings"];
     return wanted && valid.includes(wanted) ? wanted : "curriculum";
   });
   const [loading, setLoading] = useState(true);
@@ -542,6 +543,7 @@ export default function AdminProgrammeEdit() {
           ["exams", `Exams (${exams.length})`],
           ["live", `Live Classes (${liveSessions.length})`],
           ["attendance", "Attendance"],
+          ["results", "Results"],
           ["assignments", `Assignments (${assignments.length})`],
           ["settings", "Settings"],
         ] as [Tab, string][]).map(([t, label]) => (
@@ -840,6 +842,8 @@ export default function AdminProgrammeEdit() {
           onMark={(s) => openClassList({ ...s, programme_id: id! })}
         />
       )}
+
+      {tab === "results" && <ProgrammeResults programmeId={id!} />}
 
       {tab === "assignments" && (
         <div>
@@ -1353,6 +1357,7 @@ export default function AdminProgrammeEdit() {
             <Field label="Type">
               <Select value={examForm.type} onChange={(e) => setExamForm({ ...examForm, type: e.target.value })}>
                 <option value="quiz">Quiz</option>
+                <option value="online">Online exam</option>
                 <option value="midterm">Midterm</option>
                 <option value="final">Final</option>
               </Select>
