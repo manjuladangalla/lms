@@ -17,6 +17,7 @@ export interface User {
   nic_number?: string | null;
   passport_number?: string | null;
   driving_licence_number?: string | null;
+  initial_name?: string | null;
   address?: string | null;
   batch_name?: string | null;
   batch_start_year?: number | null;
@@ -621,6 +622,7 @@ export interface Certificate {
   id: string;
   cert_no: string;
   student_name: string;
+  student_initial_name?: string | null;
   student_number?: string | null;
   student_nic?: string | null;
   student_passport?: string | null;

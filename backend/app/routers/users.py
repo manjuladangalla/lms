@@ -76,6 +76,7 @@ async def list_users(
             {"passport_number": {"$regex": q, "$options": "i"}},
             {"address": {"$regex": q, "$options": "i"}},
             {"batch_name": {"$regex": q, "$options": "i"}},
+            {"initial_name": {"$regex": q, "$options": "i"}},
         ]
     if role:
         query["role"] = role
@@ -107,11 +108,17 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "status must be active or suspended")
     is_student = role == "student"
     address = (body.get("address") or "").strip() or None
+    initial_name = (body.get("initial_name") or "").strip() or None
     batch = _clean_batch(body)
     requested_number = (body.get("student_number") or "").strip() or None
     if is_student:
         if not address:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Address is required for students")
+        if not initial_name:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "Name with initials is required for students",
+            )
         _validate_batch(batch)
         if requested_number and await db.users.find_one({"student_number": requested_number}):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student number already exists")
@@ -136,6 +143,7 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
             else (await next_student_number(db) if is_student else None)
         ),
         "address": address if is_student else None,
+        "initial_name": initial_name if is_student else None,
         "batch_name": batch["batch_name"] if is_student else None,
         "batch_start_year": batch["batch_start_year"] if is_student else None,
         "batch_start_month": batch["batch_start_month"] if is_student else None,
@@ -171,6 +179,8 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
             data[key] = clean_identity(data[key])  # blank clears the value
     if "address" in data:
         data["address"] = (data["address"] or "").strip() or None
+    if "initial_name" in data:
+        data["initial_name"] = (data["initial_name"] or "").strip() or None
     if "batch_name" in data:
         data["batch_name"] = (data["batch_name"] or "").strip() or None
     if data:

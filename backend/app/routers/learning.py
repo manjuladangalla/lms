@@ -889,6 +889,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
         "user_id": user_id,
         "programme_id": programme_id,
         "student_name": student["name"],
+        "student_initial_name": (student.get("initial_name") or "").strip() or None,
         "student_number": student.get("student_number"),
         "student_nic": student.get("nic_number"),
         "student_passport": student.get("passport_number"),
@@ -1206,6 +1207,15 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
             if modules:
                 doc["module_grades"] = modules
                 update["module_grades"] = modules
+            owner = await db.users.find_one({"_id": doc["user_id"]})
+            if owner:
+                initial = (owner.get("initial_name") or "").strip() or None
+                if initial != doc.get("student_initial_name"):
+                    doc["student_initial_name"] = initial
+                    update["student_initial_name"] = initial
+                if owner.get("name") and owner["name"] != doc.get("student_name"):
+                    doc["student_name"] = owner["name"]
+                    update["student_name"] = owner["name"]
 
     try:
         values = build_print_values(doc, institute_name, issuer)
@@ -1283,14 +1293,20 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
     else:
         cert = serialize(doc)
         cert.pop("qr_token", None)
-        if not cert.get("student_number"):
-            # Older certificates were issued before student numbers existed
+        if not cert.get("student_number") or "student_initial_name" not in cert:
+            # Older certificates were issued before student numbers / initials existed
             owner = await db.users.find_one({"_id": doc.get("user_id")})
             if owner:
-                cert["student_number"] = owner.get("student_number")
-                await db.certificates.update_one(
-                    {"_id": doc["_id"]}, {"$set": {"student_number": owner.get("student_number")}}
-                )
+                backfill: dict = {}
+                if not cert.get("student_number"):
+                    cert["student_number"] = owner.get("student_number")
+                    backfill["student_number"] = owner.get("student_number")
+                if "student_initial_name" not in cert:
+                    initial = (owner.get("initial_name") or "").strip() or None
+                    cert["student_initial_name"] = initial
+                    backfill["student_initial_name"] = initial
+                if backfill:
+                    await db.certificates.update_one({"_id": doc["_id"]}, {"$set": backfill})
         result = VerifyOut(valid=True, certificate=cert, message="Certificate is valid")
     await set_cached(cache_key, result.model_dump(), ttl=600)
     return result

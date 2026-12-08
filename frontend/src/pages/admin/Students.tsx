@@ -29,6 +29,7 @@ const empty = {
   bio: "",
   nic_number: "",
   passport_number: "",
+  initial_name: "",
   student_number: "",
   address: "",
   batch_name: "",
@@ -70,6 +71,7 @@ export default function AdminStudents() {
     nic_number: "",
     passport_number: "",
     driving_licence_number: "",
+    initial_name: "",
     address: "",
     batch_name: "",
     batch_start_year: "",
@@ -102,11 +104,13 @@ export default function AdminStudents() {
   const create = async () => {
     const isStudent = form.role === "student";
     if (isStudent) {
-      const message = !form.address.trim()
-        ? "Address is required for students"
-        : !form.batch_start_year || !form.batch_start_month || !form.batch_end_year || !form.batch_end_month
-          ? "Batch start and end month / year are required for students"
-          : "";
+      const message = !form.initial_name.trim()
+        ? "Name with initials is required for students"
+        : !form.address.trim()
+          ? "Address is required for students"
+          : !form.batch_start_year || !form.batch_start_month || !form.batch_end_year || !form.batch_end_month
+            ? "Batch start and end month / year are required for students"
+            : "";
       if (message) {
         setError(message);
         toast.error(message);
@@ -129,6 +133,7 @@ export default function AdminStudents() {
       };
       if (isStudent) {
         Object.assign(payload, {
+          initial_name: form.initial_name,
           address: form.address,
           batch_name: form.batch_name,
           batch_start_year: Number(form.batch_start_year),
@@ -176,6 +181,7 @@ export default function AdminStudents() {
       nic_number: u.nic_number || "",
       passport_number: u.passport_number || "",
       driving_licence_number: u.driving_licence_number || "",
+      initial_name: u.initial_name || "",
       address: u.address || "",
       batch_name: u.batch_name || "",
       batch_start_year: u.batch_start_year ? String(u.batch_start_year) : "",
@@ -263,7 +269,8 @@ export default function AdminStudents() {
     Boolean(form.name && form.email) &&
     (form.role !== "student" ||
       Boolean(
-        form.address.trim() &&
+        form.initial_name.trim() &&
+          form.address.trim() &&
           form.batch_start_year &&
           form.batch_start_month &&
           form.batch_end_year &&
@@ -360,6 +367,15 @@ export default function AdminStudents() {
           <Field label="Full name">
             <Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
           </Field>
+          {editUser?.role === "student" && (
+            <Field label="Name with initials" hint="Printed on the certificate, e.g. K. Weerasinghe.">
+              <Input
+                value={editForm.initial_name}
+                onChange={(e) => setEditForm({ ...editForm, initial_name: e.target.value })}
+                placeholder="e.g. K. Weerasinghe"
+              />
+            </Field>
+          )}
           <Field label="Phone">
             <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
           </Field>
@@ -547,6 +563,13 @@ export default function AdminStudents() {
             <div className="rounded-xl border border-border bg-surface2/50 p-3">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Student profile</p>
               <div className="space-y-3">
+                <Field label="Name with initials" hint="Printed on the certificate, e.g. K. Weerasinghe.">
+                  <Input
+                    value={form.initial_name}
+                    onChange={(e) => setForm({ ...form, initial_name: e.target.value })}
+                    placeholder="e.g. K. Weerasinghe"
+                  />
+                </Field>
                 <Field label="Address" hint="Required for students.">
                   <Textarea
                     rows={2}

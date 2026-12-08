@@ -106,10 +106,19 @@ export default function Verify() {
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                   <User className="h-4 w-4 text-primary" />
                   <div>
-                    <p className="text-xs text-muted">Student</p>
+                    <p className="text-xs text-muted">Full Name</p>
                     <p className="font-semibold">{c.student_name}</p>
                   </div>
                 </div>
+                {c.student_initial_name && (
+                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
+                    <User className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted">Name with Initials</p>
+                      <p className="font-semibold">{c.student_initial_name}</p>
+                    </div>
+                  </div>
+                )}
                 {c.student_nic && (
                   <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                     <IdCard className="h-4 w-4 text-primary" />

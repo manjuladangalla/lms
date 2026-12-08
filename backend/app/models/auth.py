@@ -56,6 +56,7 @@ class UserOut(BaseModel):
     student_number: str | None = None
     nic_number: str | None = None
     passport_number: str | None = None
+    initial_name: str | None = None
     address: str | None = None
     batch_name: str | None = None
     batch_start_year: int | None = None
@@ -77,6 +78,7 @@ class UserAdminUpdate(BaseModel):
     passport_number: str | None = Field(default=None, max_length=32)
     driving_licence_number: str | None = Field(default=None, max_length=32)
     # Student profile
+    initial_name: str | None = Field(default=None, max_length=160)
     address: str | None = Field(default=None, max_length=500)
     batch_name: str | None = Field(default=None, max_length=120)
     batch_start_year: int | None = Field(default=None, ge=1990, le=2100)
