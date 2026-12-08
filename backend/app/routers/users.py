@@ -109,7 +109,19 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
     is_student = role == "student"
     address = (body.get("address") or "").strip() or None
     initial_name = (body.get("initial_name") or "").strip() or None
+    batch_id = (body.get("batch_id") or "").strip() or None
     batch = _clean_batch(body)
+    if batch_id:
+        batch_doc = await db.batches.find_one({"_id": batch_id})
+        if not batch_doc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Batch not found")
+        batch = {
+            "batch_name": batch_doc.get("name"),
+            "batch_start_year": batch_doc.get("start_year"),
+            "batch_start_month": batch_doc.get("start_month"),
+            "batch_end_year": batch_doc.get("end_year"),
+            "batch_end_month": batch_doc.get("end_month"),
+        }
     requested_number = (body.get("student_number") or "").strip() or None
     if is_student:
         if not address:
@@ -144,6 +156,7 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         ),
         "address": address if is_student else None,
         "initial_name": initial_name if is_student else None,
+        "batch_id": batch_id if is_student else None,
         "batch_name": batch["batch_name"] if is_student else None,
         "batch_start_year": batch["batch_start_year"] if is_student else None,
         "batch_start_month": batch["batch_start_month"] if is_student else None,
@@ -183,6 +196,28 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
         data["initial_name"] = (data["initial_name"] or "").strip() or None
     if "batch_name" in data:
         data["batch_name"] = (data["batch_name"] or "").strip() or None
+    if "batch_id" in data:
+        batch_id = (data.get("batch_id") or "").strip() or None
+        data["batch_id"] = batch_id
+        if batch_id:
+            batch_doc = await db.batches.find_one({"_id": batch_id})
+            if not batch_doc:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Batch not found")
+            data["batch_name"] = batch_doc.get("name")
+            data["batch_start_year"] = batch_doc.get("start_year")
+            data["batch_start_month"] = batch_doc.get("start_month")
+            data["batch_end_year"] = batch_doc.get("end_year")
+            data["batch_end_month"] = batch_doc.get("end_month")
+        else:
+            data.update(
+                {
+                    "batch_name": None,
+                    "batch_start_year": None,
+                    "batch_start_month": None,
+                    "batch_end_year": None,
+                    "batch_end_month": None,
+                }
+            )
     if data:
         data["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user_id}, {"$set": data})

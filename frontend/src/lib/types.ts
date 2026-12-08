@@ -19,6 +19,7 @@ export interface User {
   driving_licence_number?: string | null;
   initial_name?: string | null;
   address?: string | null;
+  batch_id?: string | null;
   batch_name?: string | null;
   batch_start_year?: number | null;
   batch_start_month?: number | null;
@@ -28,6 +29,16 @@ export interface User {
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;
   created_at?: string;
+}
+
+export interface Batch {
+  id: string;
+  name: string;
+  start_year: number;
+  start_month: number;
+  end_year: number;
+  end_month: number;
+  student_count?: number;
 }
 
 export interface Tokens {

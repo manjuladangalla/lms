@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import type { Paged, User } from "../../lib/types";
+import type { Batch, Paged, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 
 const MONTHS = [
@@ -32,11 +32,7 @@ const empty = {
   initial_name: "",
   student_number: "",
   address: "",
-  batch_name: "",
-  batch_start_year: "",
-  batch_start_month: "",
-  batch_end_year: "",
-  batch_end_month: "",
+  batch_id: "",
 };
 
 function monthOptions() {
@@ -50,6 +46,14 @@ function monthOptions() {
       ))}
     </>
   );
+}
+
+const emptyBatch = { name: "", start_year: "", start_month: "", end_year: "", end_month: "" };
+
+function batchLabel(b: Batch) {
+  const start = `${MONTHS[b.start_month - 1]?.slice(0, 3)} ${b.start_year}`;
+  const end = `${MONTHS[b.end_month - 1]?.slice(0, 3)} ${b.end_year}`;
+  return `${b.name} (${start} – ${end})`;
 }
 
 export default function AdminStudents() {
@@ -73,17 +77,16 @@ export default function AdminStudents() {
     driving_licence_number: "",
     initial_name: "",
     address: "",
-    batch_name: "",
-    batch_start_year: "",
-    batch_start_month: "",
-    batch_end_year: "",
-    batch_end_month: "",
+    batch_id: "",
     avatar_url: "",
     nic_image_url: "",
     passport_image_url: "",
     driving_licence_image_url: "",
   });
   const [docUploading, setDocUploading] = useState("");
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [newBatch, setNewBatch] = useState({ ...emptyBatch });
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -101,6 +104,47 @@ export default function AdminStudents() {
     load();
   }, [q, role, page]);
 
+  const loadBatches = async () => {
+    try {
+      setBatches(await api.get<Batch[]>("/batches"));
+    } catch {
+      // keep the current options if the request fails
+    }
+  };
+
+  useEffect(() => {
+    loadBatches();
+  }, []);
+
+  const createBatch = async (target: "create" | "edit") => {
+    if (!newBatch.start_year || !newBatch.start_month || !newBatch.end_year || !newBatch.end_month) {
+      toast.error("Batch start and end month / year are required");
+      return;
+    }
+    setBatchBusy(true);
+    try {
+      const created = await api.post<Batch>("/batches", {
+        name: newBatch.name,
+        start_year: Number(newBatch.start_year),
+        start_month: Number(newBatch.start_month),
+        end_year: Number(newBatch.end_year),
+        end_month: Number(newBatch.end_month),
+      });
+      await loadBatches();
+      if (target === "create") {
+        setForm((f) => ({ ...f, batch_id: created.id }));
+      } else {
+        setEditForm((f) => ({ ...f, batch_id: created.id }));
+      }
+      setNewBatch({ ...emptyBatch });
+      toast.success("Batch created and selected");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Could not create batch");
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
   const create = async () => {
     const isStudent = form.role === "student";
     if (isStudent) {
@@ -108,8 +152,8 @@ export default function AdminStudents() {
         ? "Name with initials is required for students"
         : !form.address.trim()
           ? "Address is required for students"
-          : !form.batch_start_year || !form.batch_start_month || !form.batch_end_year || !form.batch_end_month
-            ? "Batch start and end month / year are required for students"
+          : !form.batch_id || form.batch_id === "__new"
+            ? "Select a batch for the student (or create one)"
             : "";
       if (message) {
         setError(message);
@@ -135,11 +179,7 @@ export default function AdminStudents() {
         Object.assign(payload, {
           initial_name: form.initial_name,
           address: form.address,
-          batch_name: form.batch_name,
-          batch_start_year: Number(form.batch_start_year),
-          batch_start_month: Number(form.batch_start_month),
-          batch_end_year: Number(form.batch_end_year),
-          batch_end_month: Number(form.batch_end_month),
+          batch_id: form.batch_id,
           student_number: form.student_number.trim() || undefined,
         });
       }
@@ -175,6 +215,16 @@ export default function AdminStudents() {
 
   const openEdit = (u: User) => {
     setError("");
+    const matchedBatch =
+      u.batch_id ||
+      batches.find(
+        (b) =>
+          b.start_year === u.batch_start_year &&
+          b.start_month === u.batch_start_month &&
+          b.end_year === u.batch_end_year &&
+          b.end_month === u.batch_end_month,
+      )?.id ||
+      "";
     setEditForm({
       name: u.name || "",
       phone: u.phone || "",
@@ -183,17 +233,14 @@ export default function AdminStudents() {
       driving_licence_number: u.driving_licence_number || "",
       initial_name: u.initial_name || "",
       address: u.address || "",
-      batch_name: u.batch_name || "",
-      batch_start_year: u.batch_start_year ? String(u.batch_start_year) : "",
-      batch_start_month: u.batch_start_month ? String(u.batch_start_month) : "",
-      batch_end_year: u.batch_end_year ? String(u.batch_end_year) : "",
-      batch_end_month: u.batch_end_month ? String(u.batch_end_month) : "",
+      batch_id: matchedBatch,
       avatar_url: u.avatar_url || "",
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
       driving_licence_image_url: u.driving_licence_image_url || "",
     });
     setEditUser(u);
+    setNewBatch({ ...emptyBatch });
   };
 
   type DocKind = "photo" | "nic" | "passport" | "driving";
@@ -224,15 +271,17 @@ export default function AdminStudents() {
 
   const saveEdit = async () => {
     if (!editUser) return;
+    if (editUser.role === "student" && editForm.batch_id === "__new") {
+      toast.error("Create and select the new batch before saving");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
+      const { batch_id, ...rest } = editForm;
       const payload = {
-        ...editForm,
-        batch_start_year: editForm.batch_start_year ? Number(editForm.batch_start_year) : null,
-        batch_start_month: editForm.batch_start_month ? Number(editForm.batch_start_month) : null,
-        batch_end_year: editForm.batch_end_year ? Number(editForm.batch_end_year) : null,
-        batch_end_month: editForm.batch_end_month ? Number(editForm.batch_end_month) : null,
+        ...rest,
+        ...(batch_id && batch_id !== "__new" ? { batch_id } : {}),
       };
       await api.patch(`/users/${editUser.id}`, payload);
       setEditUser(null);
@@ -265,16 +314,82 @@ export default function AdminStudents() {
     }
   };
 
+  const batchPicker = (value: string, onChange: (next: string) => void, target: "create" | "edit") => (
+    <div className="space-y-3">
+      <Field label="Batch" hint="Pick an existing batch or create a new one.">
+        <Select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Select batch</option>
+          {batches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {batchLabel(b)}
+            </option>
+          ))}
+          <option value="__new">+ Create new batch…</option>
+        </Select>
+      </Field>
+      {value === "__new" && (
+        <div className="space-y-3 rounded-xl border border-dashed border-border p-3">
+          <Field label="Batch name" hint="Optional — defaults to the start/end month range.">
+            <Input
+              value={newBatch.name}
+              onChange={(e) => setNewBatch({ ...newBatch, name: e.target.value })}
+              placeholder="e.g. 2026 Intake 1"
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Batch start">
+              <div className="flex gap-2">
+                <Select
+                  className="flex-1"
+                  value={newBatch.start_month}
+                  onChange={(e) => setNewBatch({ ...newBatch, start_month: e.target.value })}
+                >
+                  {monthOptions()}
+                </Select>
+                <Input
+                  className="w-24"
+                  inputMode="numeric"
+                  placeholder="Year"
+                  value={newBatch.start_year}
+                  onChange={(e) => setNewBatch({ ...newBatch, start_year: e.target.value })}
+                />
+              </div>
+            </Field>
+            <Field label="Batch end">
+              <div className="flex gap-2">
+                <Select
+                  className="flex-1"
+                  value={newBatch.end_month}
+                  onChange={(e) => setNewBatch({ ...newBatch, end_month: e.target.value })}
+                >
+                  {monthOptions()}
+                </Select>
+                <Input
+                  className="w-24"
+                  inputMode="numeric"
+                  placeholder="Year"
+                  value={newBatch.end_year}
+                  onChange={(e) => setNewBatch({ ...newBatch, end_year: e.target.value })}
+                />
+              </div>
+            </Field>
+          </div>
+          <Button type="button" variant="soft" loading={batchBusy} onClick={() => createBatch(target)}>
+            Create and select
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
   const canCreate =
     Boolean(form.name && form.email) &&
     (form.role !== "student" ||
       Boolean(
         form.initial_name.trim() &&
           form.address.trim() &&
-          form.batch_start_year &&
-          form.batch_start_month &&
-          form.batch_end_year &&
-          form.batch_end_month,
+          form.batch_id &&
+          form.batch_id !== "__new",
       ));
 
   return (
@@ -284,7 +399,7 @@ export default function AdminStudents() {
           <h1 className="text-2xl font-extrabold">Users</h1>
           <p className="text-sm text-muted">Students, parents, lecturers, counsellors and administrators.</p>
         </div>
-        <Button onClick={() => setOpen(true)}>Add User</Button>
+        <Button onClick={() => { setNewBatch({ ...emptyBatch }); setOpen(true); }}>Add User</Button>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -396,51 +511,11 @@ export default function AdminStudents() {
                     placeholder="House no, street, city"
                   />
                 </Field>
-                <Field label="Batch name" hint="Optional label, e.g. 2026 Intake 1.">
-                  <Input
-                    value={editForm.batch_name}
-                    onChange={(e) => setEditForm({ ...editForm, batch_name: e.target.value })}
-                    placeholder="e.g. 2026 Intake 1"
-                  />
-                </Field>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Batch start">
-                    <div className="flex gap-2">
-                      <Select
-                        className="flex-1"
-                        value={editForm.batch_start_month}
-                        onChange={(e) => setEditForm({ ...editForm, batch_start_month: e.target.value })}
-                      >
-                        {monthOptions()}
-                      </Select>
-                      <Input
-                        className="w-24"
-                        inputMode="numeric"
-                        placeholder="Year"
-                        value={editForm.batch_start_year}
-                        onChange={(e) => setEditForm({ ...editForm, batch_start_year: e.target.value })}
-                      />
-                    </div>
-                  </Field>
-                  <Field label="Batch end">
-                    <div className="flex gap-2">
-                      <Select
-                        className="flex-1"
-                        value={editForm.batch_end_month}
-                        onChange={(e) => setEditForm({ ...editForm, batch_end_month: e.target.value })}
-                      >
-                        {monthOptions()}
-                      </Select>
-                      <Input
-                        className="w-24"
-                        inputMode="numeric"
-                        placeholder="Year"
-                        value={editForm.batch_end_year}
-                        onChange={(e) => setEditForm({ ...editForm, batch_end_year: e.target.value })}
-                      />
-                    </div>
-                  </Field>
-                </div>
+                {batchPicker(
+                  editForm.batch_id,
+                  (next) => setEditForm({ ...editForm, batch_id: next }),
+                  "edit",
+                )}
               </div>
             </div>
           )}
@@ -578,51 +653,7 @@ export default function AdminStudents() {
                     placeholder="House no, street, city"
                   />
                 </Field>
-                <Field label="Batch name" hint="Optional label, e.g. 2026 Intake 1.">
-                  <Input
-                    value={form.batch_name}
-                    onChange={(e) => setForm({ ...form, batch_name: e.target.value })}
-                    placeholder="e.g. 2026 Intake 1"
-                  />
-                </Field>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Batch start">
-                    <div className="flex gap-2">
-                      <Select
-                        className="flex-1"
-                        value={form.batch_start_month}
-                        onChange={(e) => setForm({ ...form, batch_start_month: e.target.value })}
-                      >
-                        {monthOptions()}
-                      </Select>
-                      <Input
-                        className="w-24"
-                        inputMode="numeric"
-                        placeholder="Year"
-                        value={form.batch_start_year}
-                        onChange={(e) => setForm({ ...form, batch_start_year: e.target.value })}
-                      />
-                    </div>
-                  </Field>
-                  <Field label="Batch end">
-                    <div className="flex gap-2">
-                      <Select
-                        className="flex-1"
-                        value={form.batch_end_month}
-                        onChange={(e) => setForm({ ...form, batch_end_month: e.target.value })}
-                      >
-                        {monthOptions()}
-                      </Select>
-                      <Input
-                        className="w-24"
-                        inputMode="numeric"
-                        placeholder="Year"
-                        value={form.batch_end_year}
-                        onChange={(e) => setForm({ ...form, batch_end_year: e.target.value })}
-                      />
-                    </div>
-                  </Field>
-                </div>
+                {batchPicker(form.batch_id, (next) => setForm({ ...form, batch_id: next }), "create")}
                 <Field label="Student number" hint="Leave blank to auto-generate (e.g. STU-00001). You can override it here.">
                   <Input
                     className="font-mono"
