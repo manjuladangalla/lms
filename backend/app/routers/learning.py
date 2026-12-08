@@ -645,6 +645,7 @@ async def clear_manual_result(
     result = await db.manual_results.delete_one(
         {"user_id": user_id, "programme_id": programme["_id"], "subject_id": subject_id}
     )
+    await _refresh_certificate_grades(db, user_id, programme["_id"])
     return {"ok": True, "deleted": result.deleted_count}
 
 
@@ -1172,34 +1173,18 @@ async def update_certificate_values(cert_id: str, body: CertificateUpdateIn, use
 
 
 @router.post("/certificates/{cert_id}/regenerate", response_model=dict)
-async def regenerate_certificate(
-    cert_id: str,
-    body: CertificateRegenerateIn,
-    user: dict = Depends(get_current_user),
-):
-    """Re-render PDF(s) after editing values or moving template fields."""
+async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
+    """Recompute grades and re-render the certificate PDF(s) from current data."""
     from app.services.storage import upload_bytes
 
-    db = get_db()
-    doc = await db.certificates.find_one({"_id": cert_id})
-    if not doc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
-    if doc.get("user_id") != user["_id"]:
-        # Staff can only regenerate certificates from courses they own
-        if doc.get("programme_id"):
-            await _require_programme_owner(db, user, doc["programme_id"])
-        elif user.get("role") != "admin":
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your certificate")
-
+    update: dict = {}
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_page = _verify_page_url(settings_doc)
     abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
+    update["verify_url"] = verify_page
 
-    update: dict = {"verify_url": verify_page}
-
-    # Pick up a certificate title configured on the programme since issuance
     if doc.get("programme_id"):
         programme = await db.programmes.find_one({"_id": doc["programme_id"]})
         if programme:
@@ -1208,6 +1193,10 @@ async def regenerate_certificate(
                 doc["certificate_title"] = title
                 update["certificate_title"] = title
         if doc.get("user_id"):
+            grade = await compute_final_grade(db, doc["user_id"], doc["programme_id"])
+            update["final_grade"] = grade["final_grade"]
+            update["pass_percent"] = grade["pass_percent"]
+            doc.update({"final_grade": grade["final_grade"], "pass_percent": grade["pass_percent"]})
             modules = await compute_module_grades(db, doc["user_id"], doc["programme_id"])
             if modules:
                 doc["module_grades"] = modules
@@ -1216,7 +1205,7 @@ async def regenerate_certificate(
     try:
         values = build_print_values(doc, institute_name, issuer)
         qr_png = generate_qr_image(abs_verify)
-        if body.mode in ("all", "system"):
+        if mode in ("all", "system"):
             system_pdf = generate_certificate_pdf(
                 cert_no=doc.get("cert_no") or "",
                 student_name=values["student_name"],
@@ -1232,7 +1221,7 @@ async def regenerate_certificate(
             url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
             if url:
                 update["pdf_url"] = url
-        if body.mode in ("all", "print"):
+        if mode in ("all", "print"):
             template = await _get_print_template(db)
             print_pdf = generate_certificate_print_pdf(
                 values=values, template=template, qr_image=qr_png, verify_url=abs_verify
@@ -1240,17 +1229,38 @@ async def regenerate_certificate(
             url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
             if url:
                 update["print_pdf_url"] = url
-        if body.mode == "all":
+        if mode == "all":
             url = await upload_bytes(qr_png, "certificates/qr", "image/png")
             if url:
                 update["qr_url"] = url
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Regeneration failed: {exc}") from exc
 
-    if update:
-        await db.certificates.update_one({"_id": cert_id}, {"$set": update})
-        doc.update(update)
-        await _refresh_verify_cache(db, doc)
+    await db.certificates.update_one({"_id": doc["_id"]}, {"$set": update})
+    doc.update(update)
+    await _refresh_verify_cache(db, doc)
+    return update
+
+
+@router.post("/certificates/{cert_id}/regenerate", response_model=dict)
+async def regenerate_certificate(
+    cert_id: str,
+    body: CertificateRegenerateIn,
+    user: dict = Depends(get_current_user),
+):
+    """Re-render PDF(s) after editing values or moving template fields."""
+    db = get_db()
+    doc = await db.certificates.find_one({"_id": cert_id})
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
+    if doc.get("user_id") != user["_id"]:
+        # Staff can only regenerate certificates from courses they own
+        if doc.get("programme_id"):
+            await _require_programme_owner(db, user, doc["programme_id"])
+        elif user.get("role") != "admin":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your certificate")
+
+    await _render_certificate(db, doc, body.mode)
     return serialize(doc)
 
 
@@ -1341,8 +1351,10 @@ async def record_exam_result(exam_id: str, body: RecordExamResultIn, staff: dict
 @router.delete("/exams/{exam_id}/results/{user_id}", response_model=MessageOut)
 async def clear_exam_result(exam_id: str, user_id: str, staff: dict = Depends(require_staff)):
     db = get_db()
-    await _require_exam_owner(db, staff, exam_id)
+    exam = await _require_exam_owner(db, staff, exam_id)
     result = await db.exam_attempts.delete_many({"exam_id": exam_id, "user_id": user_id})
+    if exam.get("programme_id"):
+        await _refresh_certificate_grades(db, user_id, exam["programme_id"])
     return MessageOut(message=f"Removed {result.deleted_count} attempt(s)")
 
 
@@ -1477,6 +1489,11 @@ async def issue_programme_certificates(pid: str, staff: dict = Depends(require_s
             continue
         try:
             cert = await _issue_certificate_for(db, uid, programme["_id"], issued_by=staff["_id"])
+            # Always refresh the grade and re-render the PDF, even for existing certificates
+            try:
+                await _render_certificate(db, cert, "all")
+            except HTTPException:
+                pass
             issued.append({"user_id": uid, "cert_no": cert.get("cert_no"), "student_name": cert.get("student_name")})
         except HTTPException as exc:
             skipped.append({"user_id": uid, "reason": exc.detail})

@@ -41,11 +41,13 @@ async def _require_owner(db, user: dict, programme_id: str) -> dict:
 
 
 async def _maybe_auto_certificate(db, user_id: str, programme_id: str) -> None:
-    """Issue certificate automatically when progress + weighted grade pass."""
-    from app.routers.learning import try_auto_issue_certificate
+    """Issue a certificate when progress + weighted grade pass, and keep an
+    existing certificate's stored grade/module results in sync with new marks."""
+    from app.routers.learning import _refresh_certificate_grades, try_auto_issue_certificate
 
     try:
         await try_auto_issue_certificate(db, user_id, programme_id)
+        await _refresh_certificate_grades(db, user_id, programme_id)
     except Exception as exc:  # noqa: BLE001 — never block grading on cert failure
         print(f"[cert-auto] {exc}")
 
@@ -247,6 +249,8 @@ async def clear_assignment_result(aid: str, user_id: str, staff: dict = Depends(
     assignment = await _get_assignment(db, aid)
     await _require_owner(db, staff, assignment["programme_id"])
     result = await db.assignment_submissions.delete_one({"assignment_id": aid, "user_id": user_id})
+    if result.deleted_count and assignment.get("programme_id"):
+        await _maybe_auto_certificate(db, user_id, assignment["programme_id"])
     return MessageOut(message=f"Removed {result.deleted_count} result(s)")
 
 
