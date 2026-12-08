@@ -56,6 +56,7 @@ class UserOut(BaseModel):
     student_number: str | None = None
     nic_number: str | None = None
     passport_number: str | None = None
+    driving_licence_number: str | None = None
     initial_name: str | None = None
     address: str | None = None
     batch_id: str | None = None
@@ -64,6 +65,10 @@ class UserOut(BaseModel):
     batch_start_month: int | None = None
     batch_end_year: int | None = None
     batch_end_month: int | None = None
+    # Uploaded photos of the identity documents
+    nic_image_url: str | None = None
+    passport_image_url: str | None = None
+    driving_licence_image_url: str | None = None
     created_at: datetime | None = None
 
 
