@@ -66,6 +66,10 @@ class SettingsIn(BaseModel):
     certificate_issuer: str = ""
     # Public site root used in certificate QR codes, e.g. https://nexusacademy.lk
     site_url: str = ""
+    # Extra contact details printed on certificates/transcripts
+    hotline: str = ""
+    fb_page_name: str = ""
+    youtube_channel_name: str = ""
     # "self" = students enrol & pay themselves; "contact" = contact-us-only, staff enrols
     enrolment_mode: Literal["self", "contact"] = "self"
     # Floating WhatsApp button (leave number empty to hide)

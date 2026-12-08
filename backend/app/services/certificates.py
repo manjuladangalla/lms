@@ -154,6 +154,91 @@ def generate_certificate_print_pdf(
     return buf.getvalue()
 
 
+INFO = HexColor("#3A4354")
+NAVY = HexColor("#102C5C")
+FB_BLUE = HexColor("#1877F2")
+WA_GREEN = HexColor("#25D366")
+YT_RED = HexColor("#FF0000")
+
+
+def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 6.6) -> None:
+    """Small monochrome/coloured contact icons drawn with primitives."""
+    if kind == "globe":
+        c.setStrokeColor(NAVY)
+        c.setLineWidth(0.6)
+        c.circle(x + s / 2, y + s / 2, s / 2, stroke=1, fill=0)
+        c.line(x, y + s / 2, x + s, y + s / 2)
+        c.ellipse(x + s * 0.18, y, x + s * 0.82, y + s, stroke=1, fill=0)
+    elif kind == "phone":
+        c.setStrokeColor(NAVY)
+        c.setLineWidth(1.3)
+        c.setLineCap(1)
+        c.line(x + 1, y + s - 1, x + s - 1, y + 1)
+        c.setFillColor(NAVY)
+        c.circle(x + 1, y + s - 1, 0.8, stroke=0, fill=1)
+        c.circle(x + s - 1, y + 1, 0.8, stroke=0, fill=1)
+    elif kind == "whatsapp":
+        c.setStrokeColor(WA_GREEN)
+        c.setLineWidth(0.8)
+        c.circle(x + s / 2, y + s / 2, s / 2, stroke=1, fill=0)
+        c.setStrokeColor(WA_GREEN)
+        c.setLineWidth(1.0)
+        c.setLineCap(1)
+        c.line(x + s * 0.30, y + s * 0.72, x + s * 0.72, y + s * 0.30)
+    elif kind == "pin":
+        c.setFillColor(NAVY)
+        c.circle(x + s / 2, y + s * 0.66, s * 0.30, stroke=0, fill=1)
+        path = c.beginPath()
+        path.moveTo(x + s / 2, y)
+        path.lineTo(x + s * 0.20, y + s * 0.50)
+        path.lineTo(x + s * 0.80, y + s * 0.50)
+        path.close()
+        c.drawPath(path, fill=1, stroke=0)
+        c.setFillColor(white)
+        c.circle(x + s / 2, y + s * 0.66, s * 0.11, stroke=0, fill=1)
+    elif kind == "facebook":
+        c.setFillColor(FB_BLUE)
+        c.circle(x + s / 2, y + s / 2, s / 2, stroke=0, fill=1)
+        c.setFillColor(white)
+        c.setFont("Helvetica-Bold", s * 0.8)
+        c.drawCentredString(x + s / 2, y + s * 0.20, "f")
+    elif kind == "youtube":
+        c.setFillColor(YT_RED)
+        c.roundRect(x, y + s * 0.18, s, s * 0.64, s * 0.18, stroke=0, fill=1)
+        c.setFillColor(white)
+        path = c.beginPath()
+        path.moveTo(x + s * 0.38, y + s * 0.28)
+        path.lineTo(x + s * 0.38, y + s * 0.72)
+        path.lineTo(x + s * 0.74, y + s * 0.50)
+        path.close()
+        c.drawPath(path, fill=1, stroke=0)
+
+
+def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
+    rows = [
+        ([("globe", footer.get("web")), ("phone", footer.get("hotline")), ("whatsapp", footer.get("whatsapp"))], 47.0),
+        ([("pin", footer.get("address")), ("facebook", footer.get("facebook")), ("youtube", footer.get("youtube"))], 31.0),
+    ]
+    for items, y in rows:
+        entries = [(kind, str(value).strip()) for kind, value in items if value and str(value).strip()]
+        if not entries:
+            continue
+        size = 6.2
+        while size > 4.4:
+            total = sum(6.6 + 2.5 + c.stringWidth(text, "Helvetica", size) + 10 for _, text in entries)
+            if total <= x1 - x0:
+                break
+            size -= 0.2
+        cursor = x0
+        for kind, text in entries:
+            _icon(c, kind, cursor, y - 0.8, 6.6)
+            cursor += 6.6 + 2.5
+            c.setFillColor(INFO)
+            c.setFont("Helvetica", size)
+            c.drawString(cursor, y, text)
+            cursor += c.stringWidth(text, "Helvetica", size) + 10
+
+
 def _generate_sample_pdf(
     *,
     cert_no: str,
@@ -161,6 +246,7 @@ def _generate_sample_pdf(
     programme_name: str,
     completion_date: datetime | date | None,
     qr_image: bytes | None,
+    footer: dict | None = None,
 ) -> bytes:
     """Draw the student's details onto the sample certificate artwork (A4 portrait).
 
@@ -175,7 +261,7 @@ def _generate_sample_pdf(
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
     # Verification QR — cover the sample QR with a white card + navy frame, then draw it
-    qx, qy = 118 * sx, h - 1430 * sy
+    qx, qy = 118 * sx, h - 1400 * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -210,8 +296,12 @@ def _generate_sample_pdf(
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 11.5)
-    c.drawString(118 * sx, h - 1505 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
-    c.drawString(118 * sx, h - 1543 * sy, f"Registration No: {cert_no}")
+    c.drawString(118 * sx, h - 1449 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
+    c.drawString(118 * sx, h - 1478 * sy, f"Registration No: {cert_no}")
+
+    # Contact footer, to the right of the QR so nothing overlaps
+    if footer:
+        _draw_contact_footer(c, footer)
 
     c.showPage()
     c.save()
@@ -229,6 +319,7 @@ def generate_certificate_pdf(
     issuer: str = "",
     final_grade: float | None = None,
     qr_image: bytes | None = None,
+    footer: dict | None = None,
 ) -> bytes:
     """Downloadable certificate. Uses the sample artwork when available, otherwise
     falls back to the plain reportlab design."""
@@ -239,6 +330,7 @@ def generate_certificate_pdf(
             programme_name=programme_name,
             completion_date=completion_date,
             qr_image=qr_image,
+            footer=footer,
         )
 
     buf = io.BytesIO()
@@ -315,3 +407,5 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+

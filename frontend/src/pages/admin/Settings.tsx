@@ -183,6 +183,9 @@ export default function AdminSettings() {
           <Field label="Contact email">
             <Input value={form.contact_email || ""} onChange={(e) => setForm({ ...form, contact_email: e.target.value })} />
           </Field>
+          <Field label="Hotline" hint="Printed on certificates and transcripts, e.g. 071 352 5575">
+            <Input value={form.hotline || ""} onChange={(e) => setForm({ ...form, hotline: e.target.value })} />
+          </Field>
           <Field label="Contact phone">
             <Input value={form.contact_phone || ""} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
           </Field>
@@ -191,9 +194,23 @@ export default function AdminSettings() {
               <Textarea rows={2} value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Field>
           </div>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {(["facebook", "youtube", "linkedin", "instagram"] as const).map((k) => (
+          <Field label="Facebook page name" hint="Display name printed on certificates">
+            <Input value={form.fb_page_name || ""} onChange={(e) => setForm({ ...form, fb_page_name: e.target.value })} placeholder="Nexus Academy" />
+          </Field>
+          <Field label="Facebook page URL">
+            <Input value={form.facebook || ""} onChange={(e) => setForm({ ...form, facebook: e.target.value })} />
+          </Field>
+          <Field label="YouTube channel name" hint="Display name printed on certificates">
+            <Input
+              value={form.youtube_channel_name || ""}
+              onChange={(e) => setForm({ ...form, youtube_channel_name: e.target.value })}
+              placeholder="Nexus Academy"
+            />
+          </Field>
+          <Field label="YouTube channel URL">
+            <Input value={form.youtube || ""} onChange={(e) => setForm({ ...form, youtube: e.target.value })} />
+          </Field>
+          {(["linkedin", "instagram"] as const).map((k) => (
             <Field key={k} label={`${k[0].toUpperCase()}${k.slice(1)} URL`}>
               <Input value={(form[k] as string) || ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
             </Field>

@@ -683,6 +683,22 @@ def _verify_page_url(settings_doc: dict) -> str:
     return f"{root}/verify" if root else "/verify"
 
 
+def _certificate_footer(settings_doc: dict) -> dict:
+    """Contact strip printed at the bottom of certificates."""
+    web = (settings_doc.get("site_url") or "").strip()
+    for prefix in ("https://", "http://"):
+        if web.startswith(prefix):
+            web = web[len(prefix):]
+    return {
+        "web": web.rstrip("/"),
+        "hotline": settings_doc.get("hotline") or settings_doc.get("contact_phone") or "",
+        "whatsapp": settings_doc.get("whatsapp_number") or "",
+        "address": settings_doc.get("address") or "",
+        "facebook": settings_doc.get("fb_page_name") or "",
+        "youtube": settings_doc.get("youtube_channel_name") or "",
+    }
+
+
 async def _get_print_template(db) -> dict:
     stored = await db.settings.find_one({"_id": "certificate_print"})
     return merge_template(stored)
@@ -802,6 +818,7 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
             issuer=issuer,
             final_grade=grade["final_grade"],
             qr_image=qr_png,
+            footer=_certificate_footer(settings_doc),
         )
         print_pdf = generate_certificate_print_pdf(
             values=values, template=template, qr_image=qr_png, verify_url=abs_verify
@@ -1104,6 +1121,7 @@ async def regenerate_certificate(
                 issuer=issuer,
                 final_grade=doc.get("final_grade"),
                 qr_image=qr_png,
+                footer=_certificate_footer(settings_doc),
             )
             url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
             if url:
