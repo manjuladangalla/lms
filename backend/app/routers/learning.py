@@ -22,6 +22,7 @@ from app.models.content import (
     SubmitAttemptIn,
 )
 from app.models.site import (
+    CertificateBulkIssueIn,
     CertificateIssueIn,
     CertificateRegenerateIn,
     CertificateTemplateIn,
@@ -847,10 +848,22 @@ async def _eligibility(db, user_id: str, programme_id: str) -> tuple[bool, str, 
     return True, "Eligible", existing or enrolment
 
 
-async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by: str) -> dict:
+async def _issue_certificate_for(
+    db,
+    user_id: str,
+    programme_id: str,
+    issued_by: str,
+    completion_date: datetime | None = None,
+) -> dict:
     """Shared issuance used by admin endpoint and auto-issue."""
     existing = await db.certificates.find_one({"user_id": user_id, "programme_id": programme_id})
     if existing:
+        if completion_date is not None:
+            # Explicit date supplied — apply it to the existing certificate too
+            await db.certificates.update_one(
+                {"_id": existing["_id"]}, {"$set": {"completion_date": completion_date}}
+            )
+            existing["completion_date"] = completion_date
         return serialize(existing)
     eligible, reason, enrolment = await _eligibility(db, user_id, programme_id)
     if not eligible:
@@ -876,8 +889,8 @@ async def _issue_certificate_for(db, user_id: str, programme_id: str, issued_by:
     institute_name = settings_doc.get("site_name", "LMS Institute")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_url = _verify_page_url(settings_doc)
-    # Date of issue = the day the certificate is first generated; regeneration keeps it.
-    completion = _now()
+    # Date of issue = supplied date, otherwise the day the certificate is first generated.
+    completion = completion_date or _now()
     grade = await compute_final_grade(db, user_id, programme_id)
     module_grades = await compute_module_grades(db, user_id, programme_id)
     certificate_title = (programme.get("certificate_title") or "").strip() or programme["title"]
@@ -1071,7 +1084,13 @@ async def certificate_issue_options(user_id: str, staff: dict = Depends(require_
 async def issue_certificate(body: CertificateIssueIn, staff: dict = Depends(require_staff)):
     db = get_db()
     await _require_programme_owner(db, staff, body.programme_id)
-    return await _issue_certificate_for(db, body.user_id, body.programme_id, issued_by=staff["_id"])
+    return await _issue_certificate_for(
+        db,
+        body.user_id,
+        body.programme_id,
+        issued_by=staff["_id"],
+        completion_date=body.completion_date,
+    )
 
 
 @router.post("/certificates/{cert_id}/revoke", response_model=MessageOut)
@@ -1498,18 +1517,34 @@ async def programme_marks(pid: str, staff: dict = Depends(require_staff)):
 
 
 @router.post("/programmes/{pid}/certificates/issue")
-async def issue_programme_certificates(pid: str, staff: dict = Depends(require_staff)):
-    """Issue certificates for every eligible student in the programme."""
+async def issue_programme_certificates(
+    pid: str,
+    body: CertificateBulkIssueIn | None = None,
+    staff: dict = Depends(require_staff),
+):
+    """Issue/re-render certificates for every eligible selected student in the programme."""
     db = get_db()
     programme = await _require_programme_owner(db, staff, pid)
-    enrols = await db.enrolments.find({"programme_id": programme["_id"], "status": "active"}).to_list(2000)
+    query: dict = {"programme_id": programme["_id"], "status": "active"}
+    completion_date = body.completion_date if body else None
+    if body is not None and body.user_ids is not None:
+        if not body.user_ids:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one student")
+        query["user_id"] = {"$in": body.user_ids}
+    enrols = await db.enrolments.find(query).to_list(2000)
     issued, skipped = [], []
     for enrolment in enrols:
         uid = enrolment.get("user_id")
         if not uid:
             continue
         try:
-            cert = await _issue_certificate_for(db, uid, programme["_id"], issued_by=staff["_id"])
+            cert = await _issue_certificate_for(
+                db,
+                uid,
+                programme["_id"],
+                issued_by=staff["_id"],
+                completion_date=completion_date,
+            )
             # Always refresh the grade and re-render the PDF, even for existing certificates
             raw = await db.certificates.find_one({"_id": cert.get("id") or cert.get("_id")})
             try:
@@ -1525,13 +1560,18 @@ async def issue_programme_certificates(pid: str, staff: dict = Depends(require_s
 
 
 @router.get("/programmes/{pid}/certificates.zip")
-async def download_programme_certificates(pid: str, staff: dict = Depends(require_staff)):
-    """ZIP of all issued certificate PDFs for the programme."""
+async def download_programme_certificates(
+    pid: str,
+    user_ids: list[str] | None = Query(None),
+    staff: dict = Depends(require_staff),
+):
+    """ZIP of issued certificate PDFs for the programme (or only the selected students)."""
     db = get_db()
     programme = await _require_programme_owner(db, staff, pid)
-    certs = await db.certificates.find(
-        {"programme_id": programme["_id"], "status": {"$ne": "revoked"}}
-    ).to_list(2000)
+    query: dict = {"programme_id": programme["_id"], "status": {"$ne": "revoked"}}
+    if user_ids:
+        query["user_id"] = {"$in": user_ids}
+    certs = await db.certificates.find(query).to_list(2000)
     if not certs:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No certificates to download")
 

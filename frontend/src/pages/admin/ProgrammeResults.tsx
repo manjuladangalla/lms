@@ -52,6 +52,8 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [issuing, setIssuing] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [issueDate, setIssueDate] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -182,13 +184,28 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     }
   };
 
-  const issueAll = async () => {
+  const toggleSelected = (id: string) =>
+    setSelected((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    );
+
+  const issueSelected = async () => {
+    if (selected.length === 0) {
+      toast.error("Select at least one student first");
+      return;
+    }
     setIssuing(true);
     try {
       const res = await api.post<{ issued: { cert_no?: string }[]; skipped: { reason?: string }[] }>(
-        `/programmes/${programmeId}/certificates/issue`
+        `/programmes/${programmeId}/certificates/issue`,
+        {
+          user_ids: selected,
+          ...(issueDate ? { completion_date: new Date(`${issueDate}T12:00:00`).toISOString() } : {}),
+        },
       );
-      toast.success(`Issued ${res.issued.length} certificate(s)${res.skipped.length ? ` · ${res.skipped.length} not eligible` : ""}`);
+      toast.success(
+        `Issued ${res.issued.length} certificate(s)${res.skipped.length ? ` · ${res.skipped.length} not eligible` : ""}`,
+      );
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Could not issue certificates");
@@ -198,10 +215,19 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   };
 
   const downloadZip = async () => {
+    if (selected.length === 0) {
+      toast.error("Select at least one student first");
+      return;
+    }
     try {
-      const res = await fetch(`${API_BASE}/programmes/${programmeId}/certificates.zip`, {
-        headers: tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {},
-      });
+      const params = new URLSearchParams();
+      selected.forEach((id) => params.append("user_ids", id));
+      const res = await fetch(
+        `${API_BASE}/programmes/${programmeId}/certificates.zip?${params.toString()}`,
+        {
+          headers: tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {},
+        },
+      );
       if (!res.ok) throw new Error("Download failed");
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -275,17 +301,28 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
             <ClipboardList className="h-4 w-4 text-primary" /> Marks &amp; certificates
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Enter each student’s module assignment and final-exam marks, attach the proof (photo/PDF), then issue
-            certificates for everyone who passed.
+            Enter each student’s module assignment and final-exam marks, attach the proof (photo/PDF), tick the
+            students you want, then issue or download only those certificates.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="soft" loading={issuing} onClick={issueAll}>
-            <Award className="h-4 w-4" /> Issue certificates for passed
-          </Button>
-          <Button variant="ghost" onClick={downloadZip}>
-            <Download className="h-4 w-4" /> Download all (ZIP)
-          </Button>
+        <div className="flex flex-col items-end gap-2">
+          <label className="flex items-center gap-2 text-xs font-medium text-muted">
+            Issue date (optional)
+            <Input
+              type="date"
+              className="w-40"
+              value={issueDate}
+              onChange={(e) => setIssueDate(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="soft" loading={issuing} disabled={selected.length === 0} onClick={issueSelected}>
+              <Award className="h-4 w-4" /> Issue for selected ({selected.length})
+            </Button>
+            <Button variant="ghost" disabled={selected.length === 0} onClick={downloadZip}>
+              <Download className="h-4 w-4" /> Download selected (ZIP)
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -295,25 +332,45 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
           subtitle="Add modules (with assignments) and enrol students first."
         />
       ) : (
-        <Table
-          headers={[
-            "Student",
-            ...modules.map((m) => m.title || "Module"),
-            data.final_exam ? data.final_exam.title || "Final exam" : "Final exam",
-            "Final result",
-            "Certificate",
-          ]}
-        >
-          {students.map((student) => {
-            const finalKey = `${student.id}:final`;
-            const finalValue =
-              draft[finalKey] ?? (student.final_exam.score != null ? String(student.final_exam.score) : "");
-            return (
-              <tr key={student.id}>
-                <td className="px-4 py-3">
-                  <div className="font-medium">{student.name || "—"}</div>
-                  <div className="text-xs text-muted">{student.student_number || ""}</div>
-                </td>
+        <>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary"
+              checked={students.length > 0 && selected.length === students.length}
+              onChange={(e) => setSelected(e.target.checked ? students.map((s) => s.id) : [])}
+            />
+            Select all ({selected.length}/{students.length})
+          </label>
+          <Table
+            headers={[
+              "Select",
+              "Student",
+              ...modules.map((m) => m.title || "Module"),
+              data.final_exam ? data.final_exam.title || "Final exam" : "Final exam",
+              "Final result",
+              "Certificate",
+            ]}
+          >
+            {students.map((student) => {
+              const finalKey = `${student.id}:final`;
+              const finalValue =
+                draft[finalKey] ?? (student.final_exam.score != null ? String(student.final_exam.score) : "");
+              return (
+                <tr key={student.id}>
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={selected.includes(student.id)}
+                      onChange={() => toggleSelected(student.id)}
+                      aria-label={`Select ${student.name || "student"}`}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{student.name || "—"}</div>
+                    <div className="text-xs text-muted">{student.student_number || ""}</div>
+                  </td>
                 {student.modules.map((module) => (
                   <td key={module.subject_id} className="px-4 py-3">
                     {cellEditor(student, module)}
@@ -394,7 +451,8 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
               </tr>
             );
           })}
-        </Table>
+          </Table>
+        </>
       )}
 
       <p className="text-xs text-muted">

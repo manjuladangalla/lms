@@ -12,6 +12,15 @@ class MarkCompleteIn(BaseModel):
 class CertificateIssueIn(BaseModel):
     user_id: str
     programme_id: str
+    # Optional date of issue (defaults to the moment the certificate is generated)
+    completion_date: datetime | None = None
+
+
+class CertificateBulkIssueIn(BaseModel):
+    """Issue/re-render only the selected students; optional shared issue date."""
+
+    user_ids: list[str] | None = None
+    completion_date: datetime | None = None
 
 
 class CertificateUpdateIn(BaseModel):

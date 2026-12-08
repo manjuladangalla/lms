@@ -160,7 +160,7 @@ BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
 FOOTER_DARK = HexColor("#A98338")
 FOOTER_MID = HexColor("#C6A45C")
-FOOTER_EDGE = HexColor("#B08A3E")
+FOOTER_EDGE = HexColor("#1D2B45")  # dark-blue outline around the white footer text
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -238,14 +238,28 @@ def _footer_text3d(c: canvas.Canvas, x: float, y: float, text: str, size: float,
         layer(0.11 * i, -0.11 * i, FOOTER_DARK)
     layer(-0.45, 0.45, white)  # top-left white highlight (emboss)
     layer(0.14, -0.14, FOOTER_MID)  # soft mid-tone bevel
-    # top face: white fill with a thin gold rim
-    layer(0.0, 0.0, white, mode=2, stroke_colour=FOOTER_EDGE, lw=0.5)
+    # top face: white fill with a thin dark-blue rim
+    layer(0.0, 0.0, white, mode=2, stroke_colour=FOOTER_EDGE, lw=0.9)
 
 
 def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
     for i in range(3, 0, -1):
         _icon(c, kind, x + 0.10 * i, y - 0.10 * i, size, FOOTER_DARK)
-    return _icon(c, kind, x, y, size, white)
+    spec = ICON_GLYPHS.get(kind)
+    if not spec:
+        return 0.0
+    font, char = spec
+    obj = c.beginText(x, y)
+    obj.setFont(font, size)
+    obj.setTextRenderMode(2)  # white fill + dark-blue outline, matching the text
+    obj.setFillColor(white)
+    obj.setStrokeColor(FOOTER_EDGE)
+    obj.textOut(char)
+    c.setLineWidth(0.7)
+    c.drawText(obj)
+    from reportlab.pdfbase import pdfmetrics
+
+    return pdfmetrics.stringWidth(char, font, size)
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:

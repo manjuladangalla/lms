@@ -16,6 +16,16 @@ type Candidate = {
 };
 
 type StudentHit = { id: string; name: string; email: string; student_number?: string | null };
+
+const toDateInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const fromDateInput = (value: string) => (value ? new Date(`${value}T12:00:00`).toISOString() : null);
+
 const FIELD_LABELS: Record<string, string> = {
   heading: "Heading",
   institute_name: "Institute name",
@@ -92,8 +102,10 @@ function CertificatesList() {
   const [eligibility, setEligibility] = useState<{ eligible: boolean; reason: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [issueDate, setIssueDate] = useState("");
   const [editing, setEditing] = useState<Certificate | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [editIssueDate, setEditIssueDate] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
 
@@ -116,6 +128,7 @@ function CertificatesList() {
     setCandidates([]);
     setEligibility(null);
     setError("");
+    setIssueDate("");
     setOpen(true);
   };
 
@@ -166,12 +179,17 @@ function CertificatesList() {
     setBusy(true);
     setError("");
     try {
-      await api.post("/certificates", { user_id: selectedUser, programme_id: selectedProg });
+      await api.post("/certificates", {
+        user_id: selectedUser,
+        programme_id: selectedProg,
+        ...(issueDate ? { completion_date: fromDateInput(issueDate) } : {}),
+      });
       setOpen(false);
       setPicked(null);
       setSelectedProg("");
       setCandidates([]);
       setEligibility(null);
+      setIssueDate("");
       await load();
       toast.success("Certificate issued");
     } catch (e) {
@@ -207,10 +225,10 @@ function CertificatesList() {
   const openEdit = (c: Certificate) => {
     setEditing(c);
     setEditError("");
+    setEditIssueDate(toDateInput(c.completion_date));
     setEditValues({
       student_name: c.print_values?.student_name || c.student_name,
       programme_name: c.print_values?.programme_name || c.programme_name,
-      completion_date: c.print_values?.completion_date || "",
       final_grade: c.print_values?.final_grade || "",
       issuer: c.print_values?.issuer || "",
       heading: c.print_values?.heading || "",
@@ -232,8 +250,13 @@ function CertificatesList() {
           (k === "programme_name" && v === editing.programme_name);
         payload[k] = isDefaulted ? "" : v;
       }
-      await api.put(`/certificates/${editing.id}`, { print_values: payload });
-      if (regenerateToo) await api.post(`/certificates/${editing.id}/regenerate`, { mode: "print" });
+      // The real issue date drives the printed date now — clear any old text override
+      payload["completion_date"] = "";
+      await api.put(`/certificates/${editing.id}`, {
+        print_values: payload,
+        ...(editIssueDate ? { completion_date: fromDateInput(editIssueDate) } : {}),
+      });
+      if (regenerateToo) await api.post(`/certificates/${editing.id}/regenerate`, { mode: "all" });
       setEditing(null);
       await load();
       toast.success("Certificate values saved");
@@ -370,6 +393,10 @@ function CertificatesList() {
               {eligibility.reason}
             </Alert>
           )}
+
+          <Field label="Issue date" hint="Optional — defaults to today. This date is printed on the certificate.">
+            <Input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+          </Field>
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
@@ -383,13 +410,15 @@ function CertificatesList() {
         {editError && <div className="mb-4"><Alert type="error">{editError}</Alert></div>}
         <p className="mb-3 text-xs text-muted">
           These values are filled into the pre-printed certificate. Leave a field empty to use the issued
-          value, or type custom text. Save then regenerate the print PDF.
+          value, or type custom text. Save then regenerate the PDFs.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Issue date" hint="Date printed on the certificate. Save & regenerate PDFs to apply.">
+          <Input type="date" value={editIssueDate} onChange={(e) => setEditIssueDate(e.target.value)} />
+        </Field>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {[
             ["student_name", "Student name"],
             ["programme_name", "Programme / course"],
-            ["completion_date", "Completion date text"],
             ["final_grade", "Final grade text"],
             ["institute_name", "Institute name"],
             ["heading", "Heading"],
@@ -411,7 +440,7 @@ function CertificatesList() {
             Save
           </Button>
           <Button loading={editBusy} onClick={() => saveEdit(true)}>
-            Save & regenerate print PDF
+            Save & regenerate PDFs
           </Button>
         </div>
       </Modal>
