@@ -611,6 +611,22 @@ async def record_manual_result(pid: str, body: ManualResultIn, staff: dict = Dep
         await try_auto_issue_certificate(db, body.user_id, programme["_id"])
     except Exception:  # noqa: BLE001 — never block the result on certificate generation
         pass
+
+    # If a certificate already exists, refresh its stored grade + module results
+    cert = await db.certificates.find_one({"user_id": body.user_id, "programme_id": programme["_id"]})
+    if cert:
+        try:
+            grade = await compute_final_grade(db, body.user_id, programme["_id"])
+            modules = await compute_module_grades(db, body.user_id, programme["_id"])
+            update_cert = {"final_grade": grade["final_grade"], "pass_percent": grade["pass_percent"]}
+            if modules:
+                update_cert["module_grades"] = modules
+            await db.certificates.update_one({"_id": cert["_id"]}, {"$set": update_cert})
+            cert.update(update_cert)
+            await _refresh_verify_cache(db, cert)
+        except Exception:  # noqa: BLE001
+            pass
+
     return {"ok": True, "user_id": body.user_id, "subject_id": body.subject_id, "score": body.score}
 
 
