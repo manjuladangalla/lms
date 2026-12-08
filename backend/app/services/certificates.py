@@ -241,7 +241,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
             break
         size -= 0.1
 
-    y = 198.0
+    y = 216.0
     cursor = x0
     for kind, text in entries:
         _icon(c, kind, cursor, y - 0.9, icon)
@@ -420,6 +420,7 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
 
 
 
