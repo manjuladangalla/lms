@@ -4,7 +4,52 @@ import { toast } from "../../lib/toast";
 import type { Paged, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 
-const empty = { name: "", email: "", password: "", role: "student", phone: "", specialty: "", bio: "", nic_number: "", passport_number: "" };
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const empty = {
+  name: "",
+  email: "",
+  password: "",
+  role: "student",
+  phone: "",
+  specialty: "",
+  bio: "",
+  nic_number: "",
+  passport_number: "",
+  student_number: "",
+  address: "",
+  batch_name: "",
+  batch_start_year: "",
+  batch_start_month: "",
+  batch_end_year: "",
+  batch_end_month: "",
+};
+
+function monthOptions() {
+  return (
+    <>
+      <option value="">Month</option>
+      {MONTHS.map((m, i) => (
+        <option key={m} value={String(i + 1)}>
+          {m}
+        </option>
+      ))}
+    </>
+  );
+}
 
 export default function AdminStudents() {
   const [data, setData] = useState<Paged<User> | null>(null);
@@ -25,6 +70,12 @@ export default function AdminStudents() {
     nic_number: "",
     passport_number: "",
     driving_licence_number: "",
+    address: "",
+    batch_name: "",
+    batch_start_year: "",
+    batch_start_month: "",
+    batch_end_year: "",
+    batch_end_month: "",
     avatar_url: "",
     nic_image_url: "",
     passport_image_url: "",
@@ -49,10 +100,45 @@ export default function AdminStudents() {
   }, [q, role, page]);
 
   const create = async () => {
+    const isStudent = form.role === "student";
+    if (isStudent) {
+      const message = !form.address.trim()
+        ? "Address is required for students"
+        : !form.batch_start_year || !form.batch_start_month || !form.batch_end_year || !form.batch_end_month
+          ? "Batch start and end month / year are required for students"
+          : "";
+      if (message) {
+        setError(message);
+        toast.error(message);
+        return;
+      }
+    }
     setBusy(true);
     setError("");
     try {
-      await api.post("/users", form);
+      const payload: Record<string, unknown> = {
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        role: form.role,
+        phone: form.phone,
+        specialty: form.specialty,
+        bio: form.bio,
+        nic_number: form.nic_number,
+        passport_number: form.passport_number,
+      };
+      if (isStudent) {
+        Object.assign(payload, {
+          address: form.address,
+          batch_name: form.batch_name,
+          batch_start_year: Number(form.batch_start_year),
+          batch_start_month: Number(form.batch_start_month),
+          batch_end_year: Number(form.batch_end_year),
+          batch_end_month: Number(form.batch_end_month),
+          student_number: form.student_number.trim() || undefined,
+        });
+      }
+      await api.post("/users", payload);
       setOpen(false);
       setForm({ ...empty });
       await load();
@@ -90,6 +176,12 @@ export default function AdminStudents() {
       nic_number: u.nic_number || "",
       passport_number: u.passport_number || "",
       driving_licence_number: u.driving_licence_number || "",
+      address: u.address || "",
+      batch_name: u.batch_name || "",
+      batch_start_year: u.batch_start_year ? String(u.batch_start_year) : "",
+      batch_start_month: u.batch_start_month ? String(u.batch_start_month) : "",
+      batch_end_year: u.batch_end_year ? String(u.batch_end_year) : "",
+      batch_end_month: u.batch_end_month ? String(u.batch_end_month) : "",
       avatar_url: u.avatar_url || "",
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
@@ -129,7 +221,14 @@ export default function AdminStudents() {
     setBusy(true);
     setError("");
     try {
-      await api.patch(`/users/${editUser.id}`, editForm);
+      const payload = {
+        ...editForm,
+        batch_start_year: editForm.batch_start_year ? Number(editForm.batch_start_year) : null,
+        batch_start_month: editForm.batch_start_month ? Number(editForm.batch_start_month) : null,
+        batch_end_year: editForm.batch_end_year ? Number(editForm.batch_end_year) : null,
+        batch_end_month: editForm.batch_end_month ? Number(editForm.batch_end_month) : null,
+      };
+      await api.patch(`/users/${editUser.id}`, payload);
       setEditUser(null);
       await load();
       toast.success("Student updated");
@@ -159,6 +258,17 @@ export default function AdminStudents() {
       setBusy(false);
     }
   };
+
+  const canCreate =
+    Boolean(form.name && form.email) &&
+    (form.role !== "student" ||
+      Boolean(
+        form.address.trim() &&
+          form.batch_start_year &&
+          form.batch_start_month &&
+          form.batch_end_year &&
+          form.batch_end_month,
+      ));
 
   return (
     <div>
@@ -247,7 +357,7 @@ export default function AdminStudents() {
       <Modal open={!!editUser} onClose={() => setEditUser(null)} title={editUser ? `Edit — ${editUser.name}` : ""}>
         {error && <div className="mb-4"><Alert type="error">{error}</Alert></div>}
         <div className="space-y-4">
-          <Field label="Name">
+          <Field label="Full name">
             <Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
           </Field>
           <Field label="Phone">
@@ -257,6 +367,66 @@ export default function AdminStudents() {
             <Field label="Student number" hint="Generated automatically when the account is created.">
               <Input value={editUser.student_number} readOnly className="font-mono" />
             </Field>
+          )}
+          {editUser?.role === "student" && (
+            <div className="rounded-xl border border-border bg-surface2/50 p-3">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Student profile</p>
+              <div className="space-y-3">
+                <Field label="Address" hint="House number, street, city.">
+                  <Textarea
+                    rows={2}
+                    value={editForm.address}
+                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    placeholder="House no, street, city"
+                  />
+                </Field>
+                <Field label="Batch name" hint="Optional label, e.g. 2026 Intake 1.">
+                  <Input
+                    value={editForm.batch_name}
+                    onChange={(e) => setEditForm({ ...editForm, batch_name: e.target.value })}
+                    placeholder="e.g. 2026 Intake 1"
+                  />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Batch start">
+                    <div className="flex gap-2">
+                      <Select
+                        className="flex-1"
+                        value={editForm.batch_start_month}
+                        onChange={(e) => setEditForm({ ...editForm, batch_start_month: e.target.value })}
+                      >
+                        {monthOptions()}
+                      </Select>
+                      <Input
+                        className="w-24"
+                        inputMode="numeric"
+                        placeholder="Year"
+                        value={editForm.batch_start_year}
+                        onChange={(e) => setEditForm({ ...editForm, batch_start_year: e.target.value })}
+                      />
+                    </div>
+                  </Field>
+                  <Field label="Batch end">
+                    <div className="flex gap-2">
+                      <Select
+                        className="flex-1"
+                        value={editForm.batch_end_month}
+                        onChange={(e) => setEditForm({ ...editForm, batch_end_month: e.target.value })}
+                      >
+                        {monthOptions()}
+                      </Select>
+                      <Input
+                        className="w-24"
+                        inputMode="numeric"
+                        placeholder="Year"
+                        value={editForm.batch_end_year}
+                        onChange={(e) => setEditForm({ ...editForm, batch_end_year: e.target.value })}
+                      />
+                    </div>
+                  </Field>
+                </div>
+              </div>
+            </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="NIC number" hint="Optional — leave blank if not issued.">
@@ -355,7 +525,7 @@ export default function AdminStudents() {
       <Modal open={open} onClose={() => setOpen(false)} title="Add User">
         {error && <div className="mb-4"><Alert type="error">{error}</Alert></div>}
         <div className="space-y-4">
-          <Field label="Name">
+          <Field label="Full name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
           <Field label="Email">
@@ -375,28 +545,88 @@ export default function AdminStudents() {
           </Field>
           {form.role === "student" && (
             <div className="rounded-xl border border-border bg-surface2/50 p-3">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                Student identity <span className="normal-case">(optional)</span>
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="NIC number">
-                  <Input
-                    maxLength={32}
-                    value={form.nic_number}
-                    onChange={(e) => setForm({ ...form, nic_number: e.target.value })}
-                    placeholder="e.g. 199012345678"
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Student profile</p>
+              <div className="space-y-3">
+                <Field label="Address" hint="Required for students.">
+                  <Textarea
+                    rows={2}
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    placeholder="House no, street, city"
                   />
                 </Field>
-                <Field label="Passport number">
+                <Field label="Batch name" hint="Optional label, e.g. 2026 Intake 1.">
                   <Input
-                    maxLength={32}
-                    value={form.passport_number}
-                    onChange={(e) => setForm({ ...form, passport_number: e.target.value })}
-                    placeholder="e.g. N1234567"
+                    value={form.batch_name}
+                    onChange={(e) => setForm({ ...form, batch_name: e.target.value })}
+                    placeholder="e.g. 2026 Intake 1"
                   />
                 </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Batch start">
+                    <div className="flex gap-2">
+                      <Select
+                        className="flex-1"
+                        value={form.batch_start_month}
+                        onChange={(e) => setForm({ ...form, batch_start_month: e.target.value })}
+                      >
+                        {monthOptions()}
+                      </Select>
+                      <Input
+                        className="w-24"
+                        inputMode="numeric"
+                        placeholder="Year"
+                        value={form.batch_start_year}
+                        onChange={(e) => setForm({ ...form, batch_start_year: e.target.value })}
+                      />
+                    </div>
+                  </Field>
+                  <Field label="Batch end">
+                    <div className="flex gap-2">
+                      <Select
+                        className="flex-1"
+                        value={form.batch_end_month}
+                        onChange={(e) => setForm({ ...form, batch_end_month: e.target.value })}
+                      >
+                        {monthOptions()}
+                      </Select>
+                      <Input
+                        className="w-24"
+                        inputMode="numeric"
+                        placeholder="Year"
+                        value={form.batch_end_year}
+                        onChange={(e) => setForm({ ...form, batch_end_year: e.target.value })}
+                      />
+                    </div>
+                  </Field>
+                </div>
+                <Field label="Student number" hint="Leave blank to auto-generate (e.g. STU-00001). You can override it here.">
+                  <Input
+                    className="font-mono"
+                    value={form.student_number}
+                    onChange={(e) => setForm({ ...form, student_number: e.target.value })}
+                    placeholder="Auto-generated"
+                  />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="NIC number" hint="Optional — leave blank if not issued.">
+                    <Input
+                      maxLength={32}
+                      value={form.nic_number}
+                      onChange={(e) => setForm({ ...form, nic_number: e.target.value })}
+                      placeholder="e.g. 199012345678"
+                    />
+                  </Field>
+                  <Field label="Passport number" hint="Optional — leave blank if not issued.">
+                    <Input
+                      maxLength={32}
+                      value={form.passport_number}
+                      onChange={(e) => setForm({ ...form, passport_number: e.target.value })}
+                      placeholder="e.g. N1234567"
+                    />
+                  </Field>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-muted">The student number is generated automatically on creation.</p>
             </div>
           )}
           {form.role === "counselor" && (
@@ -412,7 +642,7 @@ export default function AdminStudents() {
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button loading={busy} disabled={!form.name || !form.email} onClick={create}>Create</Button>
+          <Button loading={busy} disabled={!canCreate} onClick={create}>Create</Button>
         </div>
       </Modal>
     </div>

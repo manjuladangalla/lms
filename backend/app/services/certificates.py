@@ -158,10 +158,14 @@ INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
+FOOTER_DARK = HexColor("#A98338")
+FOOTER_MID = HexColor("#C6A45C")
+FOOTER_EDGE = HexColor("#B08A3E")
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
 _FA_SOLID = ASSETS / "fonts" / "fa-solid-900.ttf"
+_CARLITO_BOLD = ASSETS / "fonts" / "Carlito-Bold.ttf"
 
 try:  # icon fonts (bundled, Font Awesome Free)
     from reportlab.pdfbase import pdfmetrics
@@ -173,6 +177,17 @@ try:  # icon fonts (bundled, Font Awesome Free)
         pdfmetrics.registerFont(TTFont("FA-Solid", str(_FA_SOLID)))
 except Exception:  # noqa: BLE001
     pass
+
+FOOTER_FONT = "Helvetica-Bold"
+if _CARLITO_BOLD.exists():
+    try:
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+
+        pdfmetrics.registerFont(TTFont("Carlito-Bold", str(_CARLITO_BOLD)))
+        FOOTER_FONT = "Carlito-Bold"  # Calibri-compatible look
+    except Exception:  # noqa: BLE001
+        FOOTER_FONT = "Helvetica-Bold"
 
 ICON_GLYPHS = {
     "globe": ("FA-Solid", "\uf0ac"),
@@ -201,15 +216,45 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
         return s * 0.8
 
 
+def _footer_text3d(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
+    """Embossed 3D white lettering with a light-gold depth and a thin gold rim."""
+
+    def layer(dx: float, dy: float, colour, mode: int = 0, stroke_colour=None, lw: float = 0.0) -> None:
+        obj = c.beginText(x + dx, y + dy)
+        obj.setHorizScale(scale)
+        obj.setFont(FOOTER_FONT, size)
+        obj.setTextRenderMode(mode)
+        if mode in (0, 2):
+            obj.setFillColor(colour)
+        if mode in (1, 2) and stroke_colour is not None:
+            obj.setStrokeColor(stroke_colour)
+        obj.textOut(text)
+        if lw:
+            c.setLineWidth(lw)
+        c.drawText(obj)
+
+    # depth — short light-gold steps towards the bottom-right
+    for i in range(5, 0, -1):
+        layer(0.11 * i, -0.11 * i, FOOTER_DARK)
+    layer(-0.45, 0.45, white)  # top-left white highlight (emboss)
+    layer(0.14, -0.14, FOOTER_MID)  # soft mid-tone bevel
+    # top face: white fill with a thin gold rim
+    layer(0.0, 0.0, white, mode=2, stroke_colour=FOOTER_EDGE, lw=0.5)
+
+
+def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
+    for i in range(3, 0, -1):
+        _icon(c, kind, x + 0.10 * i, y - 0.10 * i, size, FOOTER_DARK)
+    return _icon(c, kind, x, y, size, white)
+
+
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    """Navy contact band at the bottom of the certificate with white text."""
+    """Embossed white contact line at the bottom of the certificate (no band)."""
     items = [
         ("globe", footer.get("web")),
         ("phone", footer.get("hotline")),
         ("whatsapp", footer.get("whatsapp")),
         ("pin", footer.get("address")),
-        ("facebook", footer.get("facebook")),
-        ("youtube", footer.get("youtube")),
     ]
     entries = [
         (kind, " ".join(str(value).split()))
@@ -219,44 +264,29 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     if not entries:
         return
 
-    # band
-    c.saveState()
-    c.setFillColor(BAND)
-    c.setFillAlpha(0.94)
-    c.roundRect(52.0, 22.0, 492.0, 24.0, 5.0, stroke=0, fill=1)
-    c.restoreState()
-    c.setStrokeColor(HexColor("#C9A24B"))
-    c.setLineWidth(0.6)
-    c.line(56.0, 46.4, 540.0, 46.4)
-
     from reportlab.pdfbase import pdfmetrics
 
-    icon_size = 8.6
-    gap = 6.5
-    size = 8.4
-    inner_width = 478.0
+    icon_size = 11.5
+    gap = 9.0
+    size = 11.5
     icon_width = sum(
         pdfmetrics.stringWidth(ICON_GLYPHS[k][1], ICON_GLYPHS[k][0], icon_size)
         for k, _ in entries
         if k in ICON_GLYPHS
     )
-    text_width = sum(c.stringWidth(text, "Helvetica", size) for _, text in entries)
-    fixed = icon_width + len(entries) * (2.6 + gap)
-    # Keep the type large; condense horizontally if the data is long
-    scale = max(76.0, min(100.0, ((inner_width - fixed) / text_width) * 100.0)) if text_width else 100.0
+    text_width = sum(c.stringWidth(text, FOOTER_FONT, size) for _, text in entries)
+    fixed = icon_width + len(entries) * (3.2 + gap)
+    # Keep the type large; condense horizontally only if the data is long
+    span = 478.0
+    scale = max(72.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
 
-    y = 29.5
-    cursor = 62.0
+    y = 40.0
+    cursor = 60.0
     for kind, text in entries:
-        width = _icon(c, kind, cursor, y, icon_size, GOLD_ICON)
-        cursor += width + 2.6
-        obj = c.beginText(cursor, y)
-        obj.setHorizScale(scale)
-        obj.setFont("Helvetica", size)
-        obj.setFillColor(white)
-        obj.textOut(text)
-        c.drawText(obj)
-        cursor += c.stringWidth(text, "Helvetica", size) * (scale / 100.0) + gap
+        width = _footer_icon3d(c, kind, cursor, y, icon_size)
+        cursor += width + 3.2
+        _footer_text3d(c, cursor, y, text, size, scale)
+        cursor += c.stringWidth(text, FOOTER_FONT, size) * (scale / 100.0) + gap
 
 
 def _generate_sample_pdf(

@@ -17,6 +17,12 @@ export interface User {
   nic_number?: string | null;
   passport_number?: string | null;
   driving_licence_number?: string | null;
+  address?: string | null;
+  batch_name?: string | null;
+  batch_start_year?: number | null;
+  batch_start_month?: number | null;
+  batch_end_year?: number | null;
+  batch_end_month?: number | null;
   nic_image_url?: string | null;
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;

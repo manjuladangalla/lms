@@ -13,6 +13,43 @@ from app.services.student_numbers import next_student_number
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+def _as_int(value) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _clean_batch(body: dict) -> dict:
+    return {
+        "batch_name": (body.get("batch_name") or "").strip() or None,
+        "batch_start_year": _as_int(body.get("batch_start_year")),
+        "batch_start_month": _as_int(body.get("batch_start_month")),
+        "batch_end_year": _as_int(body.get("batch_end_year")),
+        "batch_end_month": _as_int(body.get("batch_end_month")),
+    }
+
+
+def _validate_batch(batch: dict) -> None:
+    start_year = batch["batch_start_year"]
+    start_month = batch["batch_start_month"]
+    end_year = batch["batch_end_year"]
+    end_month = batch["batch_end_month"]
+    if not all((start_year, start_month, end_year, end_month)):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Batch start and end year/month are required for students",
+        )
+    if not (1 <= start_month <= 12 and 1 <= end_month <= 12):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Batch months must be between 1 and 12")
+    if not (1990 <= start_year <= 2100 and 1990 <= end_year <= 2100):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Batch years must be between 1990 and 2100")
+    if (start_year, start_month) > (end_year, end_month):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Batch start must be before the batch end")
+
+
 @router.get("", response_model=Page[UserOut])
 async def list_users(
     actor: dict = Depends(require_staff),
@@ -37,6 +74,8 @@ async def list_users(
             {"student_number": {"$regex": q, "$options": "i"}},
             {"nic_number": {"$regex": q, "$options": "i"}},
             {"passport_number": {"$regex": q, "$options": "i"}},
+            {"address": {"$regex": q, "$options": "i"}},
+            {"batch_name": {"$regex": q, "$options": "i"}},
         ]
     if role:
         query["role"] = role
@@ -66,6 +105,16 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
     status_val = body.get("status") or "active"
     if status_val not in ("active", "suspended"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "status must be active or suspended")
+    is_student = role == "student"
+    address = (body.get("address") or "").strip() or None
+    batch = _clean_batch(body)
+    requested_number = (body.get("student_number") or "").strip() or None
+    if is_student:
+        if not address:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Address is required for students")
+        _validate_batch(batch)
+        if requested_number and await db.users.find_one({"student_number": requested_number}):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student number already exists")
     user = {
         "_id": uuid4().hex,
         "name": body["name"],
@@ -80,8 +129,18 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         "bio": (body.get("bio") or None) if role == "counselor" else None,
         "google_id": None,
         "email_verified": True,
-        # Auto-generated for students only, e.g. STU-00001
-        "student_number": await next_student_number(db) if role == "student" else None,
+        # Auto-generated for students unless staff supply their own number
+        "student_number": (
+            requested_number
+            if requested_number
+            else (await next_student_number(db) if is_student else None)
+        ),
+        "address": address if is_student else None,
+        "batch_name": batch["batch_name"] if is_student else None,
+        "batch_start_year": batch["batch_start_year"] if is_student else None,
+        "batch_start_month": batch["batch_start_month"] if is_student else None,
+        "batch_end_year": batch["batch_end_year"] if is_student else None,
+        "batch_end_month": batch["batch_end_month"] if is_student else None,
         "nic_number": clean_identity(body.get("nic_number")),
         "passport_number": clean_identity(body.get("passport_number")),
         "created_at": datetime.now(timezone.utc),
@@ -106,10 +165,14 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
     user = await db.users.find_one({"_id": user_id})
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
-    data = {k: v for k, v in body.model_dump(exclude_none=True).items()}
-    for key in ("nic_number", "passport_number"):
+    data = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
+    for key in ("nic_number", "passport_number", "driving_licence_number"):
         if key in data:
             data[key] = clean_identity(data[key])  # blank clears the value
+    if "address" in data:
+        data["address"] = (data["address"] or "").strip() or None
+    if "batch_name" in data:
+        data["batch_name"] = (data["batch_name"] or "").strip() or None
     if data:
         data["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user_id}, {"$set": data})

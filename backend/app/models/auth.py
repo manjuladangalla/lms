@@ -56,6 +56,12 @@ class UserOut(BaseModel):
     student_number: str | None = None
     nic_number: str | None = None
     passport_number: str | None = None
+    address: str | None = None
+    batch_name: str | None = None
+    batch_start_year: int | None = None
+    batch_start_month: int | None = None
+    batch_end_year: int | None = None
+    batch_end_month: int | None = None
     created_at: datetime | None = None
 
 
@@ -70,6 +76,13 @@ class UserAdminUpdate(BaseModel):
     nic_number: str | None = Field(default=None, max_length=32)
     passport_number: str | None = Field(default=None, max_length=32)
     driving_licence_number: str | None = Field(default=None, max_length=32)
+    # Student profile
+    address: str | None = Field(default=None, max_length=500)
+    batch_name: str | None = Field(default=None, max_length=120)
+    batch_start_year: int | None = Field(default=None, ge=1990, le=2100)
+    batch_start_month: int | None = Field(default=None, ge=1, le=12)
+    batch_end_year: int | None = Field(default=None, ge=1990, le=2100)
+    batch_end_month: int | None = Field(default=None, ge=1, le=12)
     # Photos of the identity documents (uploaded via /upload)
     avatar_url: str | None = Field(default=None, max_length=2000)
     nic_image_url: str | None = Field(default=None, max_length=2000)
