@@ -1,4 +1,6 @@
+import io
 import random
+import zipfile
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -15,6 +17,7 @@ from app.models.content import (
     ManualResultIn,
     QuestionBulkIn,
     QuestionIn,
+    RecordExamResultIn,
     SaveAnswerIn,
     SubmitAttemptIn,
 )
@@ -1276,6 +1279,254 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
         result = VerifyOut(valid=True, certificate=cert, message="Certificate is valid")
     await set_cached(cache_key, result.model_dump(), ttl=600)
     return result
+
+
+@router.post("/exams/{exam_id}/results", response_model=dict)
+async def record_exam_result(exam_id: str, body: RecordExamResultIn, staff: dict = Depends(require_staff)):
+    """Lecturer records a student's final-exam mark (paper/offline), with proof."""
+    db = get_db()
+    exam = await _require_exam_owner(db, staff, exam_id)
+    programme = await db.programmes.find_one({"_id": exam.get("programme_id")})
+    student = await db.users.find_one({"_id": body.user_id})
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
+    if programme:
+        enrolment = await db.enrolments.find_one({"user_id": body.user_id, "programme_id": programme["_id"]})
+        if not enrolment:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student is not enrolled in this programme")
+    total = float(exam.get("total_marks") or 100) or 100
+    if body.score > total:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Score cannot exceed {total}")
+    percentage = round(float(body.score) / total * 100, 2)
+    passed = float(body.score) >= float(exam.get("pass_marks") or 0)
+    now = _now()
+
+    doc = {
+        "exam_id": exam_id,
+        "programme_id": exam.get("programme_id"),
+        "user_id": body.user_id,
+        "attempt_no": 1,
+        "started_at": now,
+        "submitted_at": now,
+        "answers": [],
+        "answer_file_url": body.file_url,
+        "status": "published",
+        "auto_score": 0,
+        "essay_pending_count": 0,
+        "manual_grade": True,
+        "obtained": float(body.score),
+        "total": total,
+        "percentage": percentage,
+        "is_passed": passed,
+        "manual_feedback": body.feedback,
+        "graded_by": staff["_id"],
+        "graded_at": now,
+        "updated_at": now,
+    }
+    existing = await db.exam_attempts.find_one({"exam_id": exam_id, "user_id": body.user_id})
+    if existing:
+        await db.exam_attempts.update_one({"_id": existing["_id"]}, {"$set": doc})
+        doc["_id"] = existing["_id"]
+    else:
+        doc["_id"] = uuid4().hex
+        doc["created_at"] = now
+        await db.exam_attempts.insert_one(doc)
+
+    if programme:
+        await try_auto_issue_certificate(db, body.user_id, programme["_id"])
+        await _refresh_certificate_grades(db, body.user_id, programme["_id"])
+    return serialize(doc)
+
+
+@router.delete("/exams/{exam_id}/results/{user_id}", response_model=MessageOut)
+async def clear_exam_result(exam_id: str, user_id: str, staff: dict = Depends(require_staff)):
+    db = get_db()
+    await _require_exam_owner(db, staff, exam_id)
+    result = await db.exam_attempts.delete_many({"exam_id": exam_id, "user_id": user_id})
+    return MessageOut(message=f"Removed {result.deleted_count} attempt(s)")
+
+
+async def _refresh_certificate_grades(db, user_id: str, programme_id: str) -> None:
+    """Keep a stored certificate's grade/module results in sync with new marks."""
+    cert = await db.certificates.find_one({"user_id": user_id, "programme_id": programme_id})
+    if not cert:
+        return
+    try:
+        grade = await compute_final_grade(db, user_id, programme_id)
+        modules = await compute_module_grades(db, user_id, programme_id)
+        update = {"final_grade": grade["final_grade"], "pass_percent": grade["pass_percent"]}
+        if modules:
+            update["module_grades"] = modules
+        await db.certificates.update_one({"_id": cert["_id"]}, {"$set": update})
+        cert.update(update)
+        await _refresh_verify_cache(db, cert)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@router.get("/programmes/{pid}/marks")
+async def programme_marks(pid: str, staff: dict = Depends(require_staff)):
+    """Marks sheet: per-module assignment scores, final exam, computed result, certificate."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+
+    subjects = await db.subjects.find({"programme_id": pid}).sort("sort_order", 1).to_list(100)
+    assignments = await db.assignments.find({"programme_id": pid}).sort("created_at", 1).to_list(500)
+    by_subject: dict[str, dict] = {}
+    for assignment in assignments:
+        sid = assignment.get("subject_id")
+        if sid:
+            by_subject[sid] = assignment  # latest wins (sorted ascending)
+
+    final_exams = (
+        await db.exams.find({"programme_id": pid, "type": "final"}).sort("created_at", -1).to_list(1)
+    )
+    final_exam = final_exams[0] if final_exams else None
+
+    enrols = await db.enrolments.find({"programme_id": pid, "status": "active"}).to_list(2000)
+    uids = list({e["user_id"] for e in enrols if e.get("user_id")})
+    users = await db.users.find({"_id": {"$in": uids}}).to_list(len(uids)) if uids else []
+    users_by_id = {u["_id"]: u for u in users}
+
+    submissions = await db.assignment_submissions.find({"programme_id": pid}).to_list(10000)
+    sub_map = {(s.get("assignment_id"), s.get("user_id")): s for s in submissions}
+    attempts = await db.exam_attempts.find({"programme_id": pid}).to_list(10000)
+    attempt_map: dict[str, dict] = {}
+    if final_exam:
+        for attempt in attempts:
+            if attempt.get("exam_id") == final_exam["_id"]:
+                prev = attempt_map.get(attempt["user_id"])
+                if not prev or float(attempt.get("percentage") or 0) >= float(prev.get("percentage") or 0):
+                    attempt_map[attempt["user_id"]] = attempt
+
+    certs = await db.certificates.find({"programme_id": pid}).to_list(2000)
+    cert_by_user = {c["user_id"]: c for c in certs}
+
+    students = []
+    for uid in uids:
+        user = users_by_id.get(uid)
+        if not user:
+            continue
+        modules = []
+        for subject in subjects:
+            assignment = by_subject.get(subject["_id"])
+            submission = sub_map.get((assignment["_id"], uid)) if assignment else None
+            modules.append(
+                {
+                    "subject_id": subject["_id"],
+                    "title": subject.get("title"),
+                    "hours": subject.get("hours"),
+                    "assignment_id": assignment["_id"] if assignment else None,
+                    "max_marks": float((submission or assignment or {}).get("max_marks") or 100) or 100,
+                    "score": submission.get("score") if submission else None,
+                    "file_url": submission.get("file_url") if submission else None,
+                }
+            )
+        attempt = attempt_map.get(uid)
+        final = {
+            "exam_id": final_exam["_id"] if final_exam else None,
+            "max_marks": float(final_exam.get("total_marks") or 100) if final_exam else 100,
+            "pass_marks": float(final_exam.get("pass_marks") or 0) if final_exam else 0,
+            "score": attempt.get("obtained") if attempt else None,
+            "file_url": attempt.get("answer_file_url") if attempt else None,
+        }
+        grade = await compute_final_grade(db, uid, pid)
+        module_grades = await compute_module_grades(db, uid, pid)
+        cert = cert_by_user.get(uid)
+        students.append(
+            {
+                "id": uid,
+                "name": user.get("name"),
+                "student_number": user.get("student_number"),
+                "modules": modules,
+                "final_exam": final,
+                "module_grades": module_grades,
+                "final_grade": grade["final_grade"],
+                "pass_percent": grade["pass_percent"],
+                "passed": grade["passed"],
+                "certificate": (
+                    {"id": cert["_id"], "cert_no": cert.get("cert_no"), "status": cert.get("status"),
+                     "pdf_url": cert.get("pdf_url")}
+                    if cert
+                    else None
+                ),
+            }
+        )
+    students.sort(key=lambda s: (s["name"] or "").lower())
+
+    return {
+        "programme": {"id": programme["_id"], "title": programme.get("title"), "slug": programme.get("slug")},
+        "modules": [{"id": s["_id"], "title": s.get("title"), "hours": s.get("hours")} for s in subjects],
+        "final_exam": final_exam and {"id": final_exam["_id"], "title": final_exam.get("title"),
+                                      "total_marks": final_exam.get("total_marks"),
+                                      "pass_marks": final_exam.get("pass_marks")},
+        "students": students,
+    }
+
+
+@router.post("/programmes/{pid}/certificates/issue")
+async def issue_programme_certificates(pid: str, staff: dict = Depends(require_staff)):
+    """Issue certificates for every eligible student in the programme."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    enrols = await db.enrolments.find({"programme_id": programme["_id"], "status": "active"}).to_list(2000)
+    issued, skipped = [], []
+    for enrolment in enrols:
+        uid = enrolment.get("user_id")
+        if not uid:
+            continue
+        try:
+            cert = await _issue_certificate_for(db, uid, programme["_id"], issued_by=staff["_id"])
+            issued.append({"user_id": uid, "cert_no": cert.get("cert_no"), "student_name": cert.get("student_name")})
+        except HTTPException as exc:
+            skipped.append({"user_id": uid, "reason": exc.detail})
+    return {"issued": issued, "skipped": skipped}
+
+
+@router.get("/programmes/{pid}/certificates.zip")
+async def download_programme_certificates(pid: str, staff: dict = Depends(require_staff)):
+    """ZIP of all issued certificate PDFs for the programme."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    certs = await db.certificates.find(
+        {"programme_id": programme["_id"], "status": {"$ne": "revoked"}}
+    ).to_list(2000)
+    if not certs:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No certificates to download")
+
+    settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
+    institute_name = settings_doc.get("site_name", "LMS Institute")
+    issuer = settings_doc.get("certificate_issuer") or institute_name
+    footer = _certificate_footer(settings_doc)
+    verify_page = _verify_page_url(settings_doc)
+    abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
+    qr_png = generate_qr_image(abs_verify)
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for cert in certs:
+            values = build_print_values(cert, institute_name, issuer)
+            pdf = generate_certificate_pdf(
+                cert_no=cert.get("cert_no") or "",
+                student_name=values["student_name"],
+                programme_name=values["programme_name"],
+                institute_name=institute_name,
+                completion_date=cert.get("completion_date"),
+                verify_url=abs_verify,
+                issuer=issuer,
+                final_grade=cert.get("final_grade"),
+                qr_image=qr_png,
+                footer=footer,
+            )
+            safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
+            archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)
+
+    filename = f"{(programme.get('slug') or pid)}-certificates.zip"
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/verify", response_model=VerifyOut)

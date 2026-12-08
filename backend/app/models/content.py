@@ -155,6 +155,24 @@ class ManualResultIn(BaseModel):
     score: float = Field(ge=0, le=100)
 
 
+class RecordAssignmentResultIn(BaseModel):
+    """Lecturer records a student's mark for an assignment (offline/paper work)."""
+
+    user_id: str = Field(min_length=1)
+    score: float = Field(ge=0, le=1000)
+    file_url: str | None = Field(default=None, max_length=2000)
+    feedback: str = ""
+
+
+class RecordExamResultIn(BaseModel):
+    """Lecturer records a student's final-exam mark (offline/paper work)."""
+
+    user_id: str = Field(min_length=1)
+    score: float = Field(ge=0, le=1000)
+    file_url: str | None = Field(default=None, max_length=2000)
+    feedback: str = ""
+
+
 class AssignmentIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = ""

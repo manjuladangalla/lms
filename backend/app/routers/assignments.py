@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_staff
 from app.models.common import MessageOut, serialize, serialize_many
-from app.models.content import AssignmentGradeIn, AssignmentIn, AssignmentSubmitIn, AssignmentUpdateIn
+from app.models.content import AssignmentGradeIn, AssignmentIn, AssignmentSubmitIn, AssignmentUpdateIn, RecordAssignmentResultIn
 from app.services.progress import has_programme_access, staff_can_view
 
 router = APIRouter(tags=["assignments"])
@@ -193,6 +193,61 @@ async def grade_submission(sid: str, body: AssignmentGradeIn, staff: dict = Depe
     if sub.get("programme_id"):
         await _maybe_auto_certificate(db, sub["user_id"], sub["programme_id"])
     return serialize(sub)
+
+
+@router.post("/assignments/{aid}/results", response_model=dict)
+async def record_assignment_result(aid: str, body: RecordAssignmentResultIn, staff: dict = Depends(require_staff)):
+    """Lecturer records a student's mark for an assignment, with proof (file URL)."""
+    db = get_db()
+    assignment = await _get_assignment(db, aid)
+    programme = await _require_owner(db, staff, assignment["programme_id"])
+    student = await db.users.find_one({"_id": body.user_id})
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
+    enrolment = await db.enrolments.find_one({"user_id": body.user_id, "programme_id": programme["_id"]})
+    if not enrolment:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student is not enrolled in this programme")
+    max_marks = float(assignment.get("max_marks") or 100) or 100
+    if body.score > max_marks:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Score cannot exceed {max_marks}")
+
+    now = _now()
+    doc = {
+        "assignment_id": aid,
+        "user_id": body.user_id,
+        "programme_id": programme["_id"],
+        "subject_id": assignment.get("subject_id"),
+        "max_marks": max_marks,
+        "text": "",
+        "file_url": body.file_url,
+        "submitted_at": now,
+        "status": "graded",
+        "score": float(body.score),
+        "feedback": body.feedback,
+        "graded_by": staff["_id"],
+        "graded_at": now,
+        "updated_at": now,
+    }
+    existing = await db.assignment_submissions.find_one({"assignment_id": aid, "user_id": body.user_id})
+    if existing:
+        await db.assignment_submissions.update_one({"_id": existing["_id"]}, {"$set": doc})
+        doc["_id"] = existing["_id"]
+    else:
+        doc["_id"] = uuid4().hex
+        doc["created_at"] = now
+        await db.assignment_submissions.insert_one(doc)
+
+    await _maybe_auto_certificate(db, body.user_id, programme["_id"])
+    return serialize(doc)
+
+
+@router.delete("/assignments/{aid}/results/{user_id}", response_model=MessageOut)
+async def clear_assignment_result(aid: str, user_id: str, staff: dict = Depends(require_staff)):
+    db = get_db()
+    assignment = await _get_assignment(db, aid)
+    await _require_owner(db, staff, assignment["programme_id"])
+    result = await db.assignment_submissions.delete_one({"assignment_id": aid, "user_id": user_id})
+    return MessageOut(message=f"Removed {result.deleted_count} result(s)")
 
 
 @router.get("/assignments/mine", response_model=list[dict])
