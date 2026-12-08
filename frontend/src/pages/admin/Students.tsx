@@ -25,6 +25,7 @@ export default function AdminStudents() {
     nic_number: "",
     passport_number: "",
     driving_licence_number: "",
+    avatar_url: "",
     nic_image_url: "",
     passport_image_url: "",
     driving_licence_image_url: "",
@@ -89,6 +90,7 @@ export default function AdminStudents() {
       nic_number: u.nic_number || "",
       passport_number: u.passport_number || "",
       driving_licence_number: u.driving_licence_number || "",
+      avatar_url: u.avatar_url || "",
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
       driving_licence_image_url: u.driving_licence_image_url || "",
@@ -96,7 +98,7 @@ export default function AdminStudents() {
     setEditUser(u);
   };
 
-  type DocKind = "nic" | "passport" | "driving";
+  type DocKind = "photo" | "nic" | "passport" | "driving";
   const uploadDoc = async (kind: DocKind, file: File) => {
     setDocUploading(kind);
     setError("");
@@ -106,9 +108,15 @@ export default function AdminStudents() {
       fd.append("prefix", "students/documents");
       const res = await api.upload<{ url: string }>("/upload", fd);
       const field =
-        kind === "nic" ? "nic_image_url" : kind === "passport" ? "passport_image_url" : "driving_licence_image_url";
+        kind === "photo"
+          ? "avatar_url"
+          : kind === "nic"
+            ? "nic_image_url"
+            : kind === "passport"
+              ? "passport_image_url"
+              : "driving_licence_image_url";
       setEditForm((f) => ({ ...f, [field]: res.url }));
-      toast.success("Document uploaded — click Save to keep it");
+      toast.success("Photo uploaded — click Save to keep it");
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Upload failed");
     } finally {
@@ -278,9 +286,10 @@ export default function AdminStudents() {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold">Identity document photos</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <p className="mb-2 text-sm font-semibold">Student photo & identity documents</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {([
+                { kind: "photo" as const, label: "Student photo", field: "avatar_url" as const },
                 { kind: "nic" as const, label: "NIC photo", field: "nic_image_url" as const },
                 { kind: "passport" as const, label: "Passport photo", field: "passport_image_url" as const },
                 { kind: "driving" as const, label: "Driving licence photo", field: "driving_licence_image_url" as const },

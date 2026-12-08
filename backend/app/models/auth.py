@@ -71,6 +71,7 @@ class UserAdminUpdate(BaseModel):
     passport_number: str | None = Field(default=None, max_length=32)
     driving_licence_number: str | None = Field(default=None, max_length=32)
     # Photos of the identity documents (uploaded via /upload)
+    avatar_url: str | None = Field(default=None, max_length=2000)
     nic_image_url: str | None = Field(default=None, max_length=2000)
     passport_image_url: str | None = Field(default=None, max_length=2000)
     driving_licence_image_url: str | None = Field(default=None, max_length=2000)
