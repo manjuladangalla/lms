@@ -220,7 +220,11 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
         ([("pin", footer.get("address")), ("facebook", footer.get("facebook")), ("youtube", footer.get("youtube"))], 31.0),
     ]
     for items, y in rows:
-        entries = [(kind, str(value).strip()) for kind, value in items if value and str(value).strip()]
+        entries = [
+            (kind, " ".join(str(value).split()))
+            for kind, value in items
+            if value and str(value).strip()
+        ]
         if not entries:
             continue
         size = 6.2

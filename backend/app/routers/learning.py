@@ -685,17 +685,22 @@ def _verify_page_url(settings_doc: dict) -> str:
 
 def _certificate_footer(settings_doc: dict) -> dict:
     """Contact strip printed at the bottom of certificates."""
-    web = (settings_doc.get("site_url") or "").strip()
+
+    def clean(value) -> str:
+        # Addresses are often typed on several lines — collapse to one line.
+        return " ".join(str(value or "").split())
+
+    web = clean(settings_doc.get("site_url"))
     for prefix in ("https://", "http://"):
         if web.startswith(prefix):
             web = web[len(prefix):]
     return {
         "web": web.rstrip("/"),
-        "hotline": settings_doc.get("hotline") or settings_doc.get("contact_phone") or "",
-        "whatsapp": settings_doc.get("whatsapp_number") or "",
-        "address": settings_doc.get("address") or "",
-        "facebook": settings_doc.get("fb_page_name") or "",
-        "youtube": settings_doc.get("youtube_channel_name") or "",
+        "hotline": clean(settings_doc.get("hotline") or settings_doc.get("contact_phone")),
+        "whatsapp": clean(settings_doc.get("whatsapp_number")),
+        "address": clean(settings_doc.get("address")),
+        "facebook": clean(settings_doc.get("fb_page_name")),
+        "youtube": clean(settings_doc.get("youtube_channel_name")),
     }
 
 
