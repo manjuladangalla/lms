@@ -215,32 +215,41 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 6.6) -> No
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    rows = [
-        ([("globe", footer.get("web")), ("phone", footer.get("hotline")), ("whatsapp", footer.get("whatsapp"))], 47.0),
-        ([("pin", footer.get("address")), ("facebook", footer.get("facebook")), ("youtube", footer.get("youtube"))], 31.0),
+    """Single-line contact strip under the date block."""
+    items = [
+        ("globe", footer.get("web")),
+        ("phone", footer.get("hotline")),
+        ("whatsapp", footer.get("whatsapp")),
+        ("pin", footer.get("address")),
+        ("facebook", footer.get("facebook")),
+        ("youtube", footer.get("youtube")),
     ]
-    for items, y in rows:
-        entries = [
-            (kind, " ".join(str(value).split()))
-            for kind, value in items
-            if value and str(value).strip()
-        ]
-        if not entries:
-            continue
-        size = 6.2
-        while size > 4.4:
-            total = sum(6.6 + 2.5 + c.stringWidth(text, "Helvetica", size) + 10 for _, text in entries)
-            if total <= x1 - x0:
-                break
-            size -= 0.2
-        cursor = x0
-        for kind, text in entries:
-            _icon(c, kind, cursor, y - 0.8, 6.6)
-            cursor += 6.6 + 2.5
-            c.setFillColor(INFO)
-            c.setFont("Helvetica", size)
-            c.drawString(cursor, y, text)
-            cursor += c.stringWidth(text, "Helvetica", size) + 10
+    entries = [
+        (kind, " ".join(str(value).split()))
+        for kind, value in items
+        if value and str(value).strip()
+    ]
+    if not entries:
+        return
+
+    icon = 7.2
+    gap = 8.0
+    size = 7.4
+    while size > 4.6:
+        total = sum(icon + 2.4 + c.stringWidth(text, "Helvetica", size) + gap for _, text in entries)
+        if total <= x1 - x0:
+            break
+        size -= 0.1
+
+    y = 198.0
+    cursor = x0
+    for kind, text in entries:
+        _icon(c, kind, cursor, y - 0.9, icon)
+        cursor += icon + 2.4
+        c.setFillColor(INFO)
+        c.setFont("Helvetica", size)
+        c.drawString(cursor, y, text)
+        cursor += c.stringWidth(text, "Helvetica", size) + gap
 
 
 def _generate_sample_pdf(
@@ -411,5 +420,7 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+
 
 
