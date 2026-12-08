@@ -1173,10 +1173,14 @@ async def update_certificate_values(cert_id: str, body: CertificateUpdateIn, use
     return serialize(doc)
 
 
-@router.post("/certificates/{cert_id}/regenerate", response_model=dict)
 async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
     """Recompute grades and re-render the certificate PDF(s) from current data."""
     from app.services.storage import upload_bytes
+
+    cert_id = doc.get("_id") or doc.get("id")
+    if not cert_id:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Certificate id missing")
+    doc.setdefault("_id", cert_id)
 
     update: dict = {}
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
@@ -1237,7 +1241,7 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Regeneration failed: {exc}") from exc
 
-    await db.certificates.update_one({"_id": doc["_id"]}, {"$set": update})
+    await db.certificates.update_one({"_id": cert_id}, {"$set": update})
     doc.update(update)
     await _refresh_verify_cache(db, doc)
     return update
@@ -1491,13 +1495,16 @@ async def issue_programme_certificates(pid: str, staff: dict = Depends(require_s
         try:
             cert = await _issue_certificate_for(db, uid, programme["_id"], issued_by=staff["_id"])
             # Always refresh the grade and re-render the PDF, even for existing certificates
+            raw = await db.certificates.find_one({"_id": cert.get("id") or cert.get("_id")})
             try:
-                await _render_certificate(db, cert, "all")
-            except HTTPException:
+                await _render_certificate(db, raw or cert, "all")
+            except Exception:  # noqa: BLE001 — keep issuing the rest
                 pass
             issued.append({"user_id": uid, "cert_no": cert.get("cert_no"), "student_name": cert.get("student_name")})
         except HTTPException as exc:
             skipped.append({"user_id": uid, "reason": exc.detail})
+        except Exception as exc:  # noqa: BLE001
+            skipped.append({"user_id": uid, "reason": str(exc)})
     return {"issued": issued, "skipped": skipped}
 
 
