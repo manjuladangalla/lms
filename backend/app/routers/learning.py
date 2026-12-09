@@ -34,6 +34,7 @@ from app.core.redis import cache_delete
 from app.services.certificates import (
     PRINT_FIELD_KEYS,
     build_print_values,
+    format_batch_label,
     generate_certificate_pdf,
     generate_certificate_print_pdf,
     generate_qr_image,
@@ -812,6 +813,16 @@ async def _get_print_template(db) -> dict:
     return merge_template(stored)
 
 
+def _certificate_batch_label(doc: dict) -> str:
+    return format_batch_label(
+        doc.get("student_batch_name"),
+        doc.get("student_batch_start_year"),
+        doc.get("student_batch_start_month"),
+        doc.get("student_batch_end_year"),
+        doc.get("student_batch_end_month"),
+    )
+
+
 async def _refresh_verify_cache(db, doc: dict) -> None:
     payload = serialize(doc)
     payload.pop("qr_token", None)
@@ -903,6 +914,11 @@ async def _issue_certificate_for(
         "programme_id": programme_id,
         "student_name": student["name"],
         "student_initial_name": (student.get("initial_name") or "").strip() or None,
+        "student_batch_name": student.get("batch_name"),
+        "student_batch_start_year": student.get("batch_start_year"),
+        "student_batch_start_month": student.get("batch_start_month"),
+        "student_batch_end_year": student.get("batch_end_year"),
+        "student_batch_end_month": student.get("batch_end_month"),
         "student_number": student.get("student_number"),
         "student_nic": student.get("nic_number"),
         "student_passport": student.get("passport_number"),
@@ -941,6 +957,8 @@ async def _issue_certificate_for(
             final_grade=grade["final_grade"],
             qr_image=qr_png,
             footer=_certificate_footer(settings_doc),
+            student_initial_name=doc.get("student_initial_name") or "",
+            batch_label=_certificate_batch_label(doc),
         )
         print_pdf = generate_certificate_print_pdf(
             values=values, template=template, qr_image=qr_png, verify_url=abs_verify
@@ -1235,6 +1253,17 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 if owner.get("name") and owner["name"] != doc.get("student_name"):
                     doc["student_name"] = owner["name"]
                     update["student_name"] = owner["name"]
+                batch_update = {
+                    "student_batch_name": owner.get("batch_name"),
+                    "student_batch_start_year": owner.get("batch_start_year"),
+                    "student_batch_start_month": owner.get("batch_start_month"),
+                    "student_batch_end_year": owner.get("batch_end_year"),
+                    "student_batch_end_month": owner.get("batch_end_month"),
+                }
+                for key, value in batch_update.items():
+                    if value != doc.get(key):
+                        doc[key] = value
+                        update[key] = value
 
     try:
         values = build_print_values(doc, institute_name, issuer)
@@ -1251,6 +1280,8 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 final_grade=doc.get("final_grade"),
                 qr_image=qr_png,
                 footer=_certificate_footer(settings_doc),
+                student_initial_name=doc.get("student_initial_name") or "",
+                batch_label=_certificate_batch_label(doc),
             )
             url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
             if url:
@@ -1609,6 +1640,8 @@ async def download_programme_certificates(
                 final_grade=cert.get("final_grade"),
                 qr_image=qr_png,
                 footer=footer,
+                student_initial_name=cert.get("student_initial_name") or "",
+                batch_label=_certificate_batch_label(cert),
             )
             safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
             archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)

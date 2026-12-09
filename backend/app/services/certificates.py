@@ -69,6 +69,39 @@ def _fmt_date(value) -> str:
     return str(value or "")
 
 
+MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+
+def format_batch_label(
+    name: str | None,
+    start_year: int | None,
+    start_month: int | None,
+    end_year: int | None,
+    end_month: int | None,
+) -> str:
+    """`Batch: 2026 Intake 1 (January 2026 – December 2026)` for the certificate."""
+    if not (start_year and start_month and end_year and end_month):
+        return ""
+    start = f"{MONTH_NAMES[int(start_month) - 1]} {int(start_year)}"
+    end = f"{MONTH_NAMES[int(end_month) - 1]} {int(end_year)}"
+    label = f"{start} – {end}"
+    batch_name = (name or "").strip()
+    return f"Batch: {batch_name} ({label})" if batch_name else f"Batch: {label}"
+
+
 def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
     """Resolve displayed strings for print mode — per-cert `print_values` override defaults."""
     overrides = doc.get("print_values") or {}
@@ -77,7 +110,7 @@ def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
     defaults = {
         "heading": "CERTIFICATE OF COMPLETION",
         "institute_name": institute_name,
-        "student_name": doc.get("student_initial_name") or doc.get("student_name") or "",
+        "student_name": doc.get("student_name") or "",
         "programme_name": doc.get("certificate_title") or doc.get("programme_name") or "",
         "completion_date": _fmt_date(doc.get("completion_date")),
         "final_grade": f"Final Grade: {grade_str}",
@@ -311,6 +344,8 @@ def _generate_sample_pdf(
     completion_date: datetime | date | None,
     qr_image: bytes | None,
     footer: dict | None = None,
+    student_initial_name: str = "",
+    batch_label: str = "",
 ) -> bytes:
     """Draw the student's details onto the sample certificate artwork (A4 portrait).
 
@@ -341,13 +376,29 @@ def _generate_sample_pdf(
             height=qh - 2 * pad,
         )
 
-    # Student name (bold serif, centred above the gold rule)
+    # Student full name (bold serif, centred above the gold rule)
     name_size = 24.0
     while name_size > 13 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
         name_size -= 0.5
     c.setFillColor(HexColor("#141414"))
     c.setFont("Times-Bold", name_size)
     c.drawCentredString(w / 2, h - 854 * sy, student_name)
+
+    # Name with initials — shown underneath when it differs from the full name
+    initials = " ".join((student_initial_name or "").split())
+    if initials and initials.lower() != student_name.strip().lower():
+        c.setFillColor(HexColor("#102642"))
+        c.setFont("Times-Italic", 12.5)
+        c.drawCentredString(w / 2, h - 885 * sy, f"({initials})")
+
+    # Batch start → end (replaces the old "Course Duration" line)
+    if batch_label:
+        batch_size = 12.5
+        while batch_size > 8 and c.stringWidth(batch_label, "Times-Bold", batch_size) > w - 170:
+            batch_size -= 0.25
+        c.setFillColor(HexColor("#102642"))
+        c.setFont("Times-Bold", batch_size)
+        c.drawCentredString(w / 2, h - 1033 * sy, batch_label)
 
     # Programme (navy, centred)
     prog_size = 17.0
@@ -384,6 +435,8 @@ def generate_certificate_pdf(
     final_grade: float | None = None,
     qr_image: bytes | None = None,
     footer: dict | None = None,
+    student_initial_name: str = "",
+    batch_label: str = "",
 ) -> bytes:
     """Downloadable certificate. Uses the sample artwork when available, otherwise
     falls back to the plain reportlab design."""
@@ -395,6 +448,8 @@ def generate_certificate_pdf(
             completion_date=completion_date,
             qr_image=qr_image,
             footer=footer,
+            student_initial_name=student_initial_name,
+            batch_label=batch_label,
         )
 
     buf = io.BytesIO()
