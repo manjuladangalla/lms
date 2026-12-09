@@ -116,12 +116,12 @@ export default function About() {
             <div className="absolute -inset-3 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/25 via-transparent to-primary2/25 blur-2xl" />
             <img
               src="/team/djb-amarathunge-2026.jpg"
-              alt="Mrs. D. J. B. Amarathunge — Director & Company Secretary"
+              alt="Mrs. B.D.J.B. Amarathunge — Director & Company Secretary"
               className="aspect-[4/5] w-full rounded-3xl border border-border object-cover shadow-soft"
               loading="lazy"
             />
             <div className="absolute inset-x-4 bottom-4 rounded-2xl bg-black/55 p-3 text-white backdrop-blur">
-              <p className="font-bold">Mrs. D. J. B. Amarathunge</p>
+              <p className="font-bold">Mrs. B.D.J.B. Amarathunge</p>
               <p className="text-xs text-white/85">
                 Director &amp; Company Secretary · Attorney-at-Law · Psychological Counsellor
               </p>
@@ -135,7 +135,7 @@ export default function About() {
             <h2 className="mt-4 text-2xl font-extrabold sm:text-3xl">Director &amp; Company Secretary</h2>
             <p className="mt-3 text-muted">
               An Attorney-at-Law with over <strong className="font-semibold text-ink">15 years of legal experience</strong> and
-              a qualified Psychological Counsellor, Mrs. D. J. B. Amarathunge brings a unique blend of legal acumen,
+              a qualified Psychological Counsellor, Mrs. B.D.J.B. Amarathunge brings a unique blend of legal acumen,
               strategic leadership, and empathetic guidance to Nexus Language and Psychology Academy (Pvt) Ltd.
             </p>
             <p className="mt-3 text-muted">

@@ -416,8 +416,8 @@ def _generate_sample_pdf(
         c.setFont("Times-Roman", 7.6)
         c.drawCentredString(x, line_y - 21, role)
 
-    signature(835, 1240, "D.J.B. Amarathunge", "Director & Company Secretary")
-    signature(835, 1350, "D.L.I. Dasanayaka", "Managing Director")
+    signature(835, 1240, "D.L.I. Dasanayaka", "Managing Director")
+    signature(835, 1350, "B.D.J.B. Amarathunge", "Director & Company Secretary")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
