@@ -3,7 +3,7 @@ import { Award, ClipboardList, Download, FileCheck2, Paperclip } from "lucide-re
 import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
 import { toast } from "../../lib/toast";
 import type { Batch, Section } from "../../lib/types";
-import { Alert, Button, EmptyState, Input, LoadingBlock, Select, Table } from "../../components/ui";
+import { Alert, Button, EmptyState, Field, Input, LoadingBlock, Modal, Select, Table } from "../../components/ui";
 
 interface ModuleCell {
   subject_id: string;
@@ -64,6 +64,16 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [issuing, setIssuing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [issueDate, setIssueDate] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportFields, setReportFields] = useState<Record<string, boolean>>({
+    student_number: true,
+    cert_no: true,
+    student_name: true,
+    initial_name: true,
+    address: true,
+    phone: true,
+  });
+  const [reportBusy, setReportBusy] = useState(false);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [batchFilter, setBatchFilter] = useState("");
@@ -272,6 +282,52 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     }
   };
 
+  const openReport = () => {
+    if (selected.length === 0) {
+      toast.error("Select at least one student first");
+      return;
+    }
+    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true });
+    setReportOpen(true);
+  };
+
+  const downloadReport = async () => {
+    const fields = Object.entries(reportFields)
+      .filter(([, checked]) => checked)
+      .map(([key]) => key);
+    if (fields.length === 0) {
+      toast.error("Tick at least one field to display");
+      return;
+    }
+    setReportBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/programmes/${programmeId}/report`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
+        },
+        body: JSON.stringify({ user_ids: selected, fields }),
+      });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${data?.programme?.slug || "programme"}-report.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setReportOpen(false);
+      toast.success(`Report downloaded for ${selected.length} student(s)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
   if (!data) return <LoadingBlock label="Loading marks..." />;
 
   const modules = data.modules || [];
@@ -358,6 +414,9 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
             </Button>
             <Button variant="ghost" disabled={selected.length === 0} onClick={downloadZip}>
               <Download className="h-4 w-4" /> Download selected (ZIP)
+            </Button>
+            <Button disabled={selected.length === 0} onClick={openReport}>
+              Download report
             </Button>
           </div>
         </div>
@@ -551,6 +610,39 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
         Proof files are stored with the result. Final result = module assignments counted with the assessment weight and
         the final exam with the exam weight (Programme → Settings).
       </p>
+
+      <Modal open={reportOpen} onClose={() => setReportOpen(false)} title={`Download report — ${selected.length} student(s)`}>
+        <p className="mb-3 text-xs text-muted">
+          Tick the details to print on each student card. The PDF will contain one bordered card per selected student.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            ["student_number", "Student No (registration no)"],
+            ["cert_no", "Certificate No (registration no)"],
+            ["student_name", "Full name"],
+            ["initial_name", "Name with initials"],
+            ["address", "Address"],
+            ["phone", "Telephone number"],
+          ].map(([key, label]) => (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface2/60"
+            >
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={Boolean(reportFields[key])}
+                onChange={(e) => setReportFields((f) => ({ ...f, [key]: e.target.checked }))}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setReportOpen(false)}>Cancel</Button>
+          <Button loading={reportBusy} onClick={downloadReport}>Download report PDF</Button>
+        </div>
+      </Modal>
     </div>
   );
 }

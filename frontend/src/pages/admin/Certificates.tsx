@@ -466,7 +466,7 @@ function CertificatesList() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Input className="max-w-sm" placeholder="Search cert no, student, programme..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <Input className="max-w-sm" placeholder="Search cert no, name, NIC, passport, address..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           <Select
             className="w-52"
             value={batchFilter}

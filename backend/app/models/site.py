@@ -49,6 +49,13 @@ class CertificateReportIn(BaseModel):
     fields: list[str] = []
 
 
+class StudentReportIn(BaseModel):
+    """Plain/card report for selected students."""
+
+    user_ids: list[str]
+    fields: list[str] = []
+
+
 class CertFieldIn(BaseModel):
     """Partial field update — omitted/None values keep their current/default position."""
 

@@ -30,6 +30,7 @@ from app.models.site import (
     CertificateReportIn,
     CertificateTemplateIn,
     CertificateUpdateIn,
+    StudentReportIn,
     VerifyOut,
 )
 from app.services.cache import get_cached, set_cached
@@ -1063,11 +1064,29 @@ async def admin_list_certificates(
         matching = await db.users.find(user_query).to_list(5000)
         query["user_id"] = {"$in": [u["_id"] for u in matching]}
     if q:
+        matching_users = await db.users.find(
+            {
+                "$or": [
+                    {"name": {"$regex": q, "$options": "i"}},
+                    {"email": {"$regex": q, "$options": "i"}},
+                    {"phone": {"$regex": q, "$options": "i"}},
+                    {"student_number": {"$regex": q, "$options": "i"}},
+                    {"nic_number": {"$regex": q, "$options": "i"}},
+                    {"passport_number": {"$regex": q, "$options": "i"}},
+                    {"address": {"$regex": q, "$options": "i"}},
+                    {"section": {"$regex": q, "$options": "i"}},
+                ]
+            }
+        ).to_list(5000)
         query["$or"] = [
             {"cert_no": {"$regex": q, "$options": "i"}},
             {"student_name": {"$regex": q, "$options": "i"}},
+            {"student_initial_name": {"$regex": q, "$options": "i"}},
             {"student_number": {"$regex": q, "$options": "i"}},
+            {"student_nic": {"$regex": q, "$options": "i"}},
+            {"student_passport": {"$regex": q, "$options": "i"}},
             {"programme_name": {"$regex": q, "$options": "i"}},
+            {"user_id": {"$in": [u["_id"] for u in matching_users]}},
         ]
     total = await db.certificates.count_documents(query)
     cursor = db.certificates.find(query).sort("issued_at", -1).skip((page - 1) * size).limit(size)
@@ -1495,6 +1514,48 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
         content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="selected-certificates-report.pdf"'},
+    )
+
+
+@router.post("/programmes/{pid}/report")
+async def programme_students_report(
+    pid: str,
+    body: StudentReportIn,
+    staff: dict = Depends(require_staff),
+):
+    """Field report (bordered cards) for the selected students in a programme."""
+    db = get_db()
+    programme = await _require_programme_owner(db, staff, pid)
+    ids = [uid for uid in body.user_ids if uid]
+    if not ids:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one student")
+    docs = await db.users.find({"_id": {"$in": ids}}).to_list(2000)
+    by_id = {u["_id"]: u for u in docs}
+    certs = await db.certificates.find(
+        {"programme_id": programme["_id"], "user_id": {"$in": ids}}
+    ).to_list(2000)
+    cert_by_user = {c["user_id"]: c for c in certs}
+    rows = []
+    for uid in ids:
+        user = by_id.get(uid)
+        if not user:
+            continue
+        cert = cert_by_user.get(uid) or {}
+        rows.append(
+            {
+                "student_name": user.get("name"),
+                "student_number": user.get("student_number") or cert.get("student_number"),
+                "cert_no": cert.get("cert_no"),
+                "initial_name": user.get("initial_name"),
+                "address": user.get("address"),
+                "phone": user.get("phone"),
+            }
+        )
+    pdf = generate_certificate_cards(rows, body.fields)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="programme-report.pdf"'},
     )
 
 
