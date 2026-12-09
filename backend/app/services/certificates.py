@@ -92,14 +92,12 @@ def format_batch_label(
     end_year: int | None,
     end_month: int | None,
 ) -> str:
-    """`Batch: 2026 Intake 1 (January 2026 – December 2026)` for the certificate."""
+    """`Batch: January 2026 – December 2026` for the certificate (batch name is not printed)."""
     if not (start_year and start_month and end_year and end_month):
         return ""
     start = f"{MONTH_NAMES[int(start_month) - 1]} {int(start_year)}"
     end = f"{MONTH_NAMES[int(end_month) - 1]} {int(end_year)}"
-    label = f"{start} – {end}"
-    batch_name = (name or "").strip()
-    return f"Batch: {batch_name} ({label})" if batch_name else f"Batch: {label}"
+    return f"Batch: {start} – {end}"
 
 
 def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
@@ -193,7 +191,7 @@ BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
 FOOTER_DARK = HexColor("#A98338")
 FOOTER_MID = HexColor("#C6A45C")
-FOOTER_TEXT = HexColor("#A9D6F5")  # light-blue text, no outline
+FOOTER_TEXT = HexColor("#8CC4EA")  # light-blue text, no outline
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
