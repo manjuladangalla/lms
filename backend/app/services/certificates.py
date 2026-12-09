@@ -358,24 +358,10 @@ def _generate_sample_pdf(
     c.setFont("Times-Bold", name_size)
     c.drawCentredString(w / 2, h - 854 * sy, student_name)
 
-    # Programme duration (above the start/end dates)
-    if duration_hours:
-        duration_label = f"Course Duration: {int(duration_hours)} Hours"
-        duration_size = 11.5
-        while duration_size > 8 and c.stringWidth(duration_label, "Times-Bold", duration_size) > w - 170:
-            duration_size -= 0.25
-        c.setFillColor(HexColor("#102642"))
-        c.setFont("Times-Bold", duration_size)
-        c.drawCentredString(w / 2, h - 1013 * sy, duration_label)
-
-    # Batch start → end
-    if batch_label:
-        batch_size = 11.5
-        while batch_size > 8 and c.stringWidth(batch_label, "Times-Bold", batch_size) > w - 170:
-            batch_size -= 0.25
-        c.setFillColor(HexColor("#102642"))
-        c.setFont("Times-Bold", batch_size)
-        c.drawCentredString(w / 2, h - 1040 * sy, batch_label)
+    # Completion wording
+    c.setFillColor(HexColor("#1E1E1E"))
+    c.setFont("Times-Roman", 12.5)
+    c.drawCentredString(w / 2, h - 905 * sy, "has successfully completed the")
 
     # Programme (navy, centred)
     prog_size = 15.0
@@ -383,7 +369,38 @@ def _generate_sample_pdf(
         prog_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-Bold", prog_size)
-    c.drawCentredString(w / 2, h - 971 * sy, programme_name)
+    c.drawCentredString(w / 2, h - 955 * sy, programme_name)
+
+    # Skills line
+    covering = "Covering the skills of reading, writing, listening, and speaking"
+    cover_size = 13.0
+    while cover_size > 9 and c.stringWidth(covering, "Times-Italic", cover_size) > w - 120:
+        cover_size -= 0.5
+    c.setFillColor(HexColor("#333333"))
+    c.setFont("Times-Italic", cover_size)
+    c.drawCentredString(w / 2, h - 1018 * sy, covering)
+
+    # Conducted by + institute
+    c.setFillColor(HexColor("#333333"))
+    c.setFont("Times-Italic", 12.0)
+    c.drawCentredString(w / 2, h - 1063 * sy, "conducted by")
+
+    company = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PRIVATE) LIMITED"
+    company_size = 13.0
+    while company_size > 8 and c.stringWidth(company, "Times-BoldItalic", company_size) > w - 120:
+        company_size -= 0.5
+    c.setFillColor(HexColor("#102642"))
+    c.setFont("Times-BoldItalic", company_size)
+    c.drawCentredString(w / 2, h - 1094 * sy, company)
+
+    # Batch start → end, after the institute name
+    if batch_label:
+        batch_size = 11.5
+        while batch_size > 8 and c.stringWidth(batch_label, "Times-Bold", batch_size) > w - 170:
+            batch_size -= 0.25
+        c.setFillColor(HexColor("#102642"))
+        c.setFont("Times-Bold", batch_size)
+        c.drawCentredString(w / 2, h - 1130 * sy, batch_label)
 
     # Signature places — both on the right side of the seal, stacked vertically
     def signature(center_px: float, line_y_px: float, name: str, role: str) -> None:
@@ -391,7 +408,7 @@ def _generate_sample_pdf(
         line_y = h - line_y_px * sy
         c.setStrokeColor(HexColor("#8C6A2A"))
         c.setLineWidth(0.6)
-        c.line(x - 65 * sx, line_y, x + 65 * sx, line_y)
+        c.line(x - 90 * sx, line_y, x + 90 * sx, line_y)
         c.setFillColor(HexColor("#111111"))
         c.setFont("Times-Bold", 8.4)
         c.drawCentredString(x, line_y - 11, name)
@@ -399,8 +416,8 @@ def _generate_sample_pdf(
         c.setFont("Times-Roman", 7.6)
         c.drawCentredString(x, line_y - 21, role)
 
-    signature(835, 1262, "D.J.B. Amarathunga", "Director & Secretary")
-    signature(835, 1378, "D.L.I. Dasanayaka", "Managing Director")
+    signature(835, 1240, "D.J.B. Amarathunga", "Director & Secretary")
+    signature(835, 1350, "D.L.I. Dasanayaka", "Managing Director")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))

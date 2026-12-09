@@ -223,6 +223,17 @@ export default function AdminStudents() {
     }
   };
 
+  const removeUser = async (u: User) => {
+    if (!confirm(`Delete ${u.name}? This cannot be undone.`)) return;
+    try {
+      await api.delete(`/users/${u.id}`);
+      await load();
+      toast.success("Student deleted");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Delete failed");
+    }
+  };
+
   const openProfile = (u: User) => {
     setProfileForm({ specialty: u.specialty || "", bio: u.bio || "" });
     setProfileUser(u);
@@ -468,6 +479,11 @@ export default function AdminStudents() {
                     <Button variant="soft" onClick={() => toggleStatus(u)}>
                       {u.status === "active" ? "Suspend" : "Activate"}
                     </Button>
+                    {u.role === "student" && (
+                      <Button variant="danger" onClick={() => removeUser(u)}>
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 </td>
               </tr>

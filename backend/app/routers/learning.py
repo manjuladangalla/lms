@@ -1683,7 +1683,12 @@ async def programme_marks(
             {
                 "id": uid,
                 "name": user.get("name"),
+                "email": user.get("email"),
+                "phone": user.get("phone"),
                 "student_number": user.get("student_number"),
+                "nic_number": user.get("nic_number"),
+                "passport_number": user.get("passport_number"),
+                "address": user.get("address"),
                 "batch_id": user.get("batch_id"),
                 "batch_name": user.get("batch_name"),
                 "modules": modules,

@@ -26,7 +26,12 @@ interface FinalCell {
 interface StudentRow {
   id: string;
   name?: string;
+  email?: string;
+  phone?: string;
   student_number?: string;
+  nic_number?: string | null;
+  passport_number?: string | null;
+  address?: string | null;
   batch_id?: string | null;
   batch_name?: string | null;
   modules: ModuleCell[];
@@ -59,6 +64,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [issueDate, setIssueDate] = useState("");
   const [batches, setBatches] = useState<Batch[]>([]);
   const [batchFilter, setBatchFilter] = useState("");
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -81,7 +87,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   useEffect(() => {
     // Selections refer to the visible rows — reset them when the filter changes
     setSelected([]);
-  }, [batchFilter]);
+  }, [batchFilter, search]);
 
   const saveModule = async (student: StudentRow, module: ModuleCell, key: string, raw: string) => {
     if (!module.assignment_id) {
@@ -261,7 +267,15 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   if (!data) return <LoadingBlock label="Loading marks..." />;
 
   const modules = data.modules || [];
-  const students = data.students || [];
+  const allStudents = data.students || [];
+  const term = search.trim().toLowerCase();
+  const students = term
+    ? allStudents.filter((s) =>
+        [s.name, s.email, s.phone, s.student_number, s.nic_number, s.passport_number, s.address, s.batch_name]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(term)),
+      )
+    : allStudents;
 
   const cellEditor = (student: StudentRow, module: ModuleCell) => {
     const scoreKey = `${student.id}:${module.subject_id}`;
@@ -342,6 +356,12 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="max-w-xs"
+          placeholder="Search name, student no, NIC, passport, address..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         <span className="text-sm font-medium text-muted">Filter by batch</span>
         <Select
           value={batchFilter}
