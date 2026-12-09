@@ -30,6 +30,7 @@ export interface User {
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;
   created_at?: string;
+  joined_date?: string | null;
 }
 
 export interface Batch {
@@ -184,6 +185,7 @@ export interface Enrolment {
   completed_lessons?: number;
   completed_at?: string | null;
   certificate_id?: string | null;
+  enrolment_date?: string | null;
   created_at?: string;
   requested_by?: string | null;
   requested_by_role?: string | null;

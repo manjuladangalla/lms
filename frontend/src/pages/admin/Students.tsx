@@ -31,6 +31,7 @@ const empty = {
   passport_number: "",
   initial_name: "",
   certificate_name_mode: "full",
+  joined_date: "",
   student_number: "",
   address: "",
   batch_id: "",
@@ -57,6 +58,15 @@ function batchLabel(b: Batch) {
   return `${b.name} (${start} – ${end})`;
 }
 
+const toDateInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const fromDateInput = (value: string) => (value ? new Date(`${value}T12:00:00`).toISOString() : null);
+
 export default function AdminStudents() {
   const [data, setData] = useState<Paged<User> | null>(null);
   const [q, setQ] = useState("");
@@ -78,6 +88,7 @@ export default function AdminStudents() {
     driving_licence_number: "",
     initial_name: "",
     certificate_name_mode: "full",
+    joined_date: "",
     address: "",
     batch_id: "",
     avatar_url: "",
@@ -181,6 +192,7 @@ export default function AdminStudents() {
         Object.assign(payload, {
           initial_name: form.initial_name,
           certificate_name_mode: form.certificate_name_mode,
+          joined_date: fromDateInput(form.joined_date) || undefined,
           address: form.address,
           batch_id: form.batch_id,
           student_number: form.student_number.trim() || undefined,
@@ -236,6 +248,7 @@ export default function AdminStudents() {
       driving_licence_number: u.driving_licence_number || "",
       initial_name: u.initial_name || "",
       certificate_name_mode: u.certificate_name_mode || "full",
+      joined_date: toDateInput(u.joined_date || u.created_at),
       address: u.address || "",
       batch_id: matchedBatch,
       avatar_url: u.avatar_url || "",
@@ -282,10 +295,11 @@ export default function AdminStudents() {
     setBusy(true);
     setError("");
     try {
-      const { batch_id, ...rest } = editForm;
+      const { batch_id, joined_date, ...rest } = editForm;
       const payload = {
         ...rest,
         ...(batch_id && batch_id !== "__new" ? { batch_id } : {}),
+        ...(editUser.role === "student" ? { joined_date: fromDateInput(joined_date) } : {}),
       };
       await api.patch(`/users/${editUser.id}`, payload);
       setEditUser(null);
@@ -403,7 +417,7 @@ export default function AdminStudents() {
           <h1 className="text-2xl font-extrabold">Users</h1>
           <p className="text-sm text-muted">Students, parents, lecturers, counsellors and administrators.</p>
         </div>
-        <Button onClick={() => { setNewBatch({ ...emptyBatch }); setOpen(true); }}>Add User</Button>
+        <Button onClick={() => { setNewBatch({ ...emptyBatch }); setForm({ ...empty, joined_date: toDateInput(new Date().toISOString()) }); setOpen(true); }}>Add User</Button>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -437,7 +451,9 @@ export default function AdminStudents() {
                 <td className="px-4 py-3 capitalize">{u.role}</td>
                 <td className="px-4 py-3"><Badge status={u.status} /></td>
                 <td className="px-4 py-3 text-muted">
-                  {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
+                  {u.joined_date || u.created_at
+                    ? new Date(u.joined_date || u.created_at || "").toLocaleDateString()
+                    : "—"}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1.5">
@@ -503,6 +519,13 @@ export default function AdminStudents() {
                   <option value="full">Full name</option>
                   <option value="initial">Name with initials</option>
                 </Select>
+              </Field>
+              <Field label="Joined date" hint="Date the student joined the academy.">
+                <Input
+                  type="date"
+                  value={editForm.joined_date}
+                  onChange={(e) => setEditForm({ ...editForm, joined_date: e.target.value })}
+                />
               </Field>
             </>
           )}
@@ -668,6 +691,13 @@ export default function AdminStudents() {
                     <option value="full">Full name</option>
                     <option value="initial">Name with initials</option>
                   </Select>
+                </Field>
+                <Field label="Joined date" hint="Date the student joined the academy.">
+                  <Input
+                    type="date"
+                    value={form.joined_date}
+                    onChange={(e) => setForm({ ...form, joined_date: e.target.value })}
+                  />
                 </Field>
                 <Field label="Address" hint="Required for students.">
                   <Textarea

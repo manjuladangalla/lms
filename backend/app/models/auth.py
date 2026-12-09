@@ -71,6 +71,7 @@ class UserOut(BaseModel):
     passport_image_url: str | None = None
     driving_licence_image_url: str | None = None
     created_at: datetime | None = None
+    joined_date: datetime | None = None
 
 
 class UserAdminUpdate(BaseModel):
@@ -94,6 +95,7 @@ class UserAdminUpdate(BaseModel):
     batch_start_month: int | None = Field(default=None, ge=1, le=12)
     batch_end_year: int | None = Field(default=None, ge=1990, le=2100)
     batch_end_month: int | None = Field(default=None, ge=1, le=12)
+    joined_date: datetime | None = None
     # Photos of the identity documents (uploaded via /upload)
     avatar_url: str | None = Field(default=None, max_length=2000)
     nic_image_url: str | None = Field(default=None, max_length=2000)

@@ -31,6 +31,8 @@ class EnrolIn(BaseModel):
 class EnrolStatusUpdate(BaseModel):
     status: str = Field(pattern="^(active|revoked|cancelled|expired|rejected|pending_acceptance|pending_approval)$")
     reason: str | None = None
+    # Optional correction of the enrolment date
+    enrolment_date: datetime | None = None
 
 
 class StaffEnrolIn(BaseModel):
@@ -40,6 +42,8 @@ class StaffEnrolIn(BaseModel):
     student_email: EmailStr | None = None
     programme_id: str
     note: str | None = Field(default=None, max_length=500)
+    # Optional date of enrolment (defaults to now)
+    enrolment_date: datetime | None = None
 
 
 class DecisionIn(BaseModel):

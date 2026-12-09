@@ -22,6 +22,17 @@ def _as_int(value) -> int | None:
         return None
 
 
+def _as_dt(value) -> datetime | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
 def _clean_batch(body: dict) -> dict:
     return {
         "batch_name": (body.get("batch_name") or "").strip() or None,
@@ -168,6 +179,7 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         "batch_end_month": batch["batch_end_month"] if is_student else None,
         "nic_number": clean_identity(body.get("nic_number")),
         "passport_number": clean_identity(body.get("passport_number")),
+        "joined_date": _as_dt(body.get("joined_date")) or datetime.now(timezone.utc),
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),
     }

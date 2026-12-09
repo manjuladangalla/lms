@@ -277,6 +277,7 @@ async def enrol(body: EnrolIn, user: dict = Depends(get_current_user)):
         "member_discount_percent": quote["member_discount_percent"],
         "promo_code": quote["promo_code"],
         "promo_discount_percent": quote["promo_discount_percent"],
+        "enrolment_date": now,
         "updated_at": now,
     }
 
@@ -436,6 +437,7 @@ async def staff_enrol(body: StaffEnrolIn, staff: dict = Depends(require_staff)):
         "requested_by": staff["_id"],
         "requested_by_role": staff.get("role"),
         "note": body.note,
+        "enrolment_date": body.enrolment_date or now,
         "decided_by": None,
         "decided_at": None,
         "decided_reason": None,
@@ -569,6 +571,8 @@ async def update_enrolment(enrolment_id: str, body: EnrolStatusUpdate, admin: di
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Enrolment not found")
     now = _now()
     set_fields: dict = {"status": body.status, "updated_at": now}
+    if body.enrolment_date is not None:
+        set_fields["enrolment_date"] = body.enrolment_date
     if body.status in ("active", "revoked", "cancelled", "rejected"):
         set_fields["decided_by"] = admin["_id"]
         set_fields["decided_at"] = now
@@ -585,6 +589,8 @@ async def update_enrolment(enrolment_id: str, body: EnrolStatusUpdate, admin: di
                 {"$set": {"status": "succeeded", "verified_by": admin["_id"], "verified_at": now}},
             )
     doc["status"] = body.status
+    if body.enrolment_date is not None:
+        doc["enrolment_date"] = body.enrolment_date
     await emit("user:{user_id}".format(user_id=doc["user_id"]), "enrolment.updated", {"enrolment_id": enrolment_id, "status": body.status})
     return serialize(doc)
 

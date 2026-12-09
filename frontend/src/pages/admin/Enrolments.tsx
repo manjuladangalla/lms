@@ -6,6 +6,15 @@ import { UserPicker, type PickerUser } from "../../components/UserPicker";
 import { useRealtime } from "../../lib/realtime";
 import { toast } from "../../lib/toast";
 
+const toDateInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const fromDateInput = (value: string) => (value ? new Date(`${value}T12:00:00`).toISOString() : null);
+
 export default function AdminEnrolments() {
   const [data, setData] = useState<Paged<Enrolment> | null>(null);
   const [status, setStatus] = useState("");
@@ -15,6 +24,7 @@ export default function AdminEnrolments() {
   const [target, setTarget] = useState<Enrolment | null>(null);
   const [newStatus, setNewStatus] = useState("active");
   const [reason, setReason] = useState("");
+  const [editEnrolDate, setEditEnrolDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,6 +32,7 @@ export default function AdminEnrolments() {
   const [student, setStudent] = useState<PickerUser | null>(null);
   const [programmeId, setProgrammeId] = useState("");
   const [note, setNote] = useState("");
+  const [enrolDate, setEnrolDate] = useState("");
   const [programmes, setProgrammes] = useState<Programme[]>([]);
 
   const [noteTarget, setNoteTarget] = useState<Enrolment | null>(null);
@@ -57,7 +68,11 @@ export default function AdminEnrolments() {
     setBusy(true);
     setError("");
     try {
-      await api.patch(`/enrolments/${target.id}`, { status: newStatus, reason });
+      await api.patch(`/enrolments/${target.id}`, {
+        status: newStatus,
+        reason,
+        ...(editEnrolDate ? { enrolment_date: fromDateInput(editEnrolDate) } : {}),
+      });
       setTarget(null);
       await load();
       toast.success("Enrolment updated");
@@ -91,6 +106,7 @@ export default function AdminEnrolments() {
     setStudent(null);
     setProgrammeId("");
     setNote("");
+    setEnrolDate(toDateInput(new Date().toISOString()));
     setError("");
     try {
       const p = await api.get<Paged<Programme>>("/programmes?status=published&size=100");
@@ -110,6 +126,7 @@ export default function AdminEnrolments() {
         student_id: student.id,
         programme_id: programmeId,
         note: note.trim() || null,
+        ...(enrolDate ? { enrolment_date: fromDateInput(enrolDate) } : {}),
       });
       setEnrolOpen(false);
       setStudent(null);
@@ -195,7 +212,7 @@ export default function AdminEnrolments() {
         <LoadingBlock />
       ) : (
         <>
-          <Table headers={["Student", "Programme", "Progress", "Source", "Requested by", "Status", "Date", "Actions"]}>
+          <Table headers={["Student", "Programme", "Progress", "Source", "Requested by", "Status", "Enrolled", "Actions"]}>
             {(data?.items || []).map((e) => (
               <tr key={e.id} className="hover:bg-surface2/50">
                 <td className="px-4 py-3">
@@ -217,7 +234,9 @@ export default function AdminEnrolments() {
                 </td>
                 <td className="px-4 py-3"><Badge status={e.status} /></td>
                 <td className="px-4 py-3 text-muted">
-                  {e.created_at ? new Date(e.created_at).toLocaleDateString() : "—"}
+                  {e.enrolment_date || e.created_at
+                    ? new Date(e.enrolment_date || e.created_at || "").toLocaleDateString()
+                    : "—"}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">
@@ -227,7 +246,7 @@ export default function AdminEnrolments() {
                         <Button variant="danger" onClick={() => decide(e.id, "reject")} disabled={busy}>Reject</Button>
                       </>
                     ) : (
-                      <Button variant="soft" onClick={() => { setTarget(e); setNewStatus(e.status); setReason(""); }}>
+                      <Button variant="soft" onClick={() => { setTarget(e); setNewStatus(e.status); setReason(""); setEditEnrolDate(toDateInput(e.enrolment_date || e.created_at)); }}>
                         Manage
                       </Button>
                     )}
@@ -264,6 +283,11 @@ export default function AdminEnrolments() {
             </Select>
           </div>
           <div>
+            <label className="label">Enrolment date</label>
+            <Input type="date" value={editEnrolDate} onChange={(e) => setEditEnrolDate(e.target.value)} />
+            <p className="mt-1 text-xs text-muted">Date the student joined this programme.</p>
+          </div>
+          <div>
             <label className="label">Reason / notes</label>
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
@@ -291,6 +315,9 @@ export default function AdminEnrolments() {
                 <option key={p.id} value={p.id}>{p.title}</option>
               ))}
             </Select>
+          </Field>
+          <Field label="Enrolment date" hint="Defaults to today if left unchanged.">
+            <Input type="date" value={enrolDate} onChange={(e) => setEnrolDate(e.target.value)} />
           </Field>
           <Field label="Note (optional)">
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Shown to the student/parent..." />
