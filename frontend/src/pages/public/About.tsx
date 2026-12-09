@@ -110,6 +110,55 @@ export default function About() {
           </div>
         </section>
 
+        {/* Director & Company Secretary */}
+        <section className="mt-14 grid items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="relative mx-auto w-full max-w-sm">
+            <div className="absolute -inset-3 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/25 via-transparent to-primary2/25 blur-2xl" />
+            <img
+              src="/team/djb-amarathunge-2026.jpg"
+              alt="Mrs. D. J. B. Amarathunge — Director & Company Secretary"
+              className="aspect-[4/5] w-full rounded-3xl border border-border object-cover shadow-soft"
+              loading="lazy"
+            />
+            <div className="absolute inset-x-4 bottom-4 rounded-2xl bg-black/55 p-3 text-white backdrop-blur">
+              <p className="font-bold">Mrs. D. J. B. Amarathunge</p>
+              <p className="text-xs text-white/85">
+                Director &amp; Company Secretary · Attorney-at-Law · Psychological Counsellor
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <span className="badge bg-primary/10 text-primary">
+              <ShieldCheck className="h-3.5 w-3.5" /> Leadership
+            </span>
+            <h2 className="mt-4 text-2xl font-extrabold sm:text-3xl">Director &amp; Company Secretary</h2>
+            <p className="mt-3 text-muted">
+              An Attorney-at-Law with over <strong className="font-semibold text-ink">15 years of legal experience</strong> and
+              a qualified Psychological Counsellor, Mrs. D. J. B. Amarathunge brings a unique blend of legal acumen,
+              strategic leadership, and empathetic guidance to Nexus Language and Psychology Academy (Pvt) Ltd.
+            </p>
+            <p className="mt-3 text-muted">
+              As Director and Company Secretary, she oversees corporate governance, statutory compliance, and
+              institutional administration while contributing valuable insight to the academy&apos;s psychology and
+              student well-being initiatives.
+            </p>
+            <ul className="mt-6 space-y-2.5 text-sm">
+              {[
+                "Attorney-at-Law with over 15 years of legal experience",
+                "Qualified Psychological Counsellor",
+                "Corporate governance and statutory compliance",
+                "Institutional administration and student well-being",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                  <span className="text-muted">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         {/* What we offer */}
         <section className="mt-14 grid gap-5 sm:grid-cols-2">
           {HIGHLIGHTS.map((h) => (
