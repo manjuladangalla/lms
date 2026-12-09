@@ -107,12 +107,19 @@ export default function AdminEnrolments() {
     setProgrammeId("");
     setNote("");
     setEnrolDate(toDateInput(new Date().toISOString()));
-    setError("");
-    try {
+    setError("");    try {
       const p = await api.get<Paged<Programme>>("/programmes?status=published&size=100");
       setProgrammes(p.items);
     } catch {
       setProgrammes([]);
+    }
+  };
+
+  const pickStudent = (u: PickerUser | null) => {
+    setStudent(u);
+    if (u) {
+      // Default the enrolment date to the student's joined date; still editable.
+      setEnrolDate(toDateInput(u.joined_date) || toDateInput(new Date().toISOString()));
     }
   };
 
@@ -246,7 +253,7 @@ export default function AdminEnrolments() {
                         <Button variant="danger" onClick={() => decide(e.id, "reject")} disabled={busy}>Reject</Button>
                       </>
                     ) : (
-                      <Button variant="soft" onClick={() => { setTarget(e); setNewStatus(e.status); setReason(""); setEditEnrolDate(toDateInput(e.enrolment_date || e.created_at)); }}>
+                      <Button variant="soft" onClick={() => { setTarget(e); setNewStatus(e.status); setReason(""); setEditEnrolDate(toDateInput(e.student?.joined_date || e.enrolment_date || e.created_at)); }}>
                         Manage
                       </Button>
                     )}
@@ -303,7 +310,7 @@ export default function AdminEnrolments() {
           <Field label="Student" hint="Search by name, email, student number, NIC or passport.">
             <UserPicker
               value={student}
-              onChange={setStudent}
+              onChange={pickStudent}
               placeholder="e.g. Kamal, 199012345678 or STU-00001"
               autoFocus
             />

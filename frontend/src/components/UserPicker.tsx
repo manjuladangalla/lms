@@ -11,6 +11,7 @@ export interface PickerUser {
   email: string;
   student_number?: string | null;
   phone?: string | null;
+  joined_date?: string | null;
 }
 
 interface UserPickerProps {

@@ -277,7 +277,7 @@ async def enrol(body: EnrolIn, user: dict = Depends(get_current_user)):
         "member_discount_percent": quote["member_discount_percent"],
         "promo_code": quote["promo_code"],
         "promo_discount_percent": quote["promo_discount_percent"],
-        "enrolment_date": now,
+        "enrolment_date": user.get("joined_date") or now,
         "updated_at": now,
     }
 
@@ -385,6 +385,7 @@ async def admin_list_enrolments(
                 "name": u["name"],
                 "email": u["email"],
                 "student_number": u.get("student_number"),
+                "joined_date": u.get("joined_date"),
             }
             if u
             else None
@@ -437,7 +438,7 @@ async def staff_enrol(body: StaffEnrolIn, staff: dict = Depends(require_staff)):
         "requested_by": staff["_id"],
         "requested_by_role": staff.get("role"),
         "note": body.note,
-        "enrolment_date": body.enrolment_date or now,
+        "enrolment_date": body.enrolment_date or student.get("joined_date") or now,
         "decided_by": None,
         "decided_at": None,
         "decided_reason": None,

@@ -266,6 +266,7 @@ async def parent_enrol(body: ParentEnrolIn, parent: dict = Depends(require_paren
         "requested_by": parent["_id"],
         "requested_by_role": "parent",
         "note": body.note,
+        "enrolment_date": student.get("joined_date") or now,
         "decided_by": None,
         "decided_at": None,
         "decided_reason": None,

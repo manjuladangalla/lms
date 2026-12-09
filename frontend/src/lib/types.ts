@@ -196,7 +196,15 @@ export interface Enrolment {
   programme?: Programme | null;
   payment?: Payment | null;
   certificate?: Certificate | null;
-  student?: { id: string; name: string; email?: string; active_enrolments?: number; pending_enrolments?: number } | null;
+  student?: {
+    id: string;
+    name: string;
+    email?: string;
+    student_number?: string | null;
+    joined_date?: string | null;
+    active_enrolments?: number;
+    pending_enrolments?: number;
+  } | null;
   requested_by_user?: { id: string; name: string; email?: string } | null;
 }
 
