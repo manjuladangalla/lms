@@ -92,12 +92,12 @@ def format_batch_label(
     end_year: int | None,
     end_month: int | None,
 ) -> str:
-    """`Batch: January 2026 – December 2026` for the certificate (batch name is not printed)."""
+    """`From January 2026 to December 2026` for the certificate (no "Batch:" prefix)."""
     if not (start_year and start_month and end_year and end_month):
         return ""
     start = f"{MONTH_NAMES[int(start_month) - 1]} {int(start_year)}"
     end = f"{MONTH_NAMES[int(end_month) - 1]} {int(end_year)}"
-    return f"Batch: {start} – {end}"
+    return f"From {start} to {end}"
 
 
 def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
@@ -190,11 +190,8 @@ def generate_certificate_print_pdf(
 
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
-BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_DARK = HexColor("#A98338")
-FOOTER_MID = HexColor("#C6A45C")
-FOOTER_TEXT = HexColor("#5B9BD5")  # deeper light-blue text, no outline
+FOOTER_TEXT = HexColor("#5B9BD5")  # single flat footer colour
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -250,52 +247,22 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
         return s * 0.8
 
 
-def _footer_text3d(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
-    """Embossed light-blue lettering with a soft gold depth (no outline)."""
-
-    def layer(dx: float, dy: float, colour, mode: int = 0, stroke_colour=None, lw: float = 0.0) -> None:
-        obj = c.beginText(x + dx, y + dy)
-        obj.setHorizScale(scale)
-        obj.setFont(FOOTER_FONT, size)
-        obj.setTextRenderMode(mode)
-        if mode in (0, 2):
-            obj.setFillColor(colour)
-        if mode in (1, 2) and stroke_colour is not None:
-            obj.setStrokeColor(stroke_colour)
-        obj.textOut(text)
-        if lw:
-            c.setLineWidth(lw)
-        c.drawText(obj)
-
-    # depth — short light-gold steps towards the bottom-right
-    for i in range(5, 0, -1):
-        layer(0.11 * i, -0.11 * i, FOOTER_DARK)
-    layer(-0.45, 0.45, white)  # top-left white highlight (emboss)
-    layer(0.14, -0.14, FOOTER_MID)  # soft mid-tone bevel
-    # top face: light-blue fill, no outline
-    layer(0.0, 0.0, FOOTER_TEXT)
-
-
-def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
-    for i in range(3, 0, -1):
-        _icon(c, kind, x + 0.10 * i, y - 0.10 * i, size, FOOTER_DARK)
-    spec = ICON_GLYPHS.get(kind)
-    if not spec:
-        return 0.0
-    font, char = spec
+def _footer_text(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
+    """Flat single-colour footer text (no outline, shadow or 3D layers)."""
     obj = c.beginText(x, y)
-    obj.setFont(font, size)
-    obj.setTextRenderMode(0)
+    obj.setHorizScale(scale)
+    obj.setFont(FOOTER_FONT, size)
     obj.setFillColor(FOOTER_TEXT)
-    obj.textOut(char)
+    obj.textOut(text)
     c.drawText(obj)
-    from reportlab.pdfbase import pdfmetrics
 
-    return pdfmetrics.stringWidth(char, font, size)
+
+def _footer_icon(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
+    return _icon(c, kind, x, y, size, FOOTER_TEXT)
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    """Embossed light-blue contact line at the bottom of the certificate (no band)."""
+    """Flat single-colour contact line at the bottom of the certificate (no band)."""
     items = [
         ("globe", footer.get("web")),
         ("phone", footer.get("hotline")),
@@ -329,9 +296,9 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     y = 40.0
     cursor = 60.0
     for kind, text in entries:
-        width = _footer_icon3d(c, kind, cursor, y, icon_size)
+        width = _footer_icon(c, kind, cursor, y, icon_size)
         cursor += width + 3.2
-        _footer_text3d(c, cursor, y, text, size, scale)
+        _footer_text(c, cursor, y, text, size, scale)
         cursor += c.stringWidth(text, FOOTER_FONT, size) * (scale / 100.0) + gap
 
 
