@@ -24,8 +24,10 @@ from app.models.content import (
 )
 from app.models.site import (
     CertificateBulkIssueIn,
+    CertificateBulkIn,
     CertificateIssueIn,
     CertificateRegenerateIn,
+    CertificateReportIn,
     CertificateTemplateIn,
     CertificateUpdateIn,
     VerifyOut,
@@ -42,6 +44,7 @@ from app.services.certificates import (
     issue_certificate_assets,
     merge_template,
 )
+from app.services.certificate_cards import generate_certificate_cards
 from app.services.grading import compute_final_grade, compute_module_grades, compute_totals, grade_question, needs_manual_grade
 from app.services.transcripts import generate_transcript_pdf
 from app.services.progress import (
@@ -1327,6 +1330,27 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
     return update
 
 
+async def _selected_certificates(db, cert_ids: list[str], user: dict) -> list[dict]:
+    """Load the selected certificates in the order requested, checking staff access."""
+    ids = [cid for cid in cert_ids if cid]
+    if not ids:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one certificate")
+    docs = await db.certificates.find({"_id": {"$in": ids}}).to_list(500)
+    by_id = {d["_id"]: d for d in docs}
+    ordered = [by_id[cid] for cid in ids if cid in by_id]
+    if not ordered:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No matching certificates")
+    if user.get("role") != "admin":
+        for doc in ordered:
+            if doc.get("user_id") == user.get("_id"):
+                continue
+            if doc.get("programme_id"):
+                await _require_programme_owner(db, user, doc["programme_id"])
+            else:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your certificate")
+    return ordered
+
+
 @router.post("/certificates/{cert_id}/regenerate", response_model=dict)
 async def regenerate_certificate(
     cert_id: str,
@@ -1347,6 +1371,116 @@ async def regenerate_certificate(
 
     await _render_certificate(db, doc, body.mode)
     return serialize(doc)
+
+
+@router.post("/certificates/bulk-regenerate", response_model=dict)
+async def bulk_regenerate_certificates(body: CertificateBulkIn, user: dict = Depends(require_staff)):
+    """Re-render PDFs for the selected certificates only."""
+    db = get_db()
+    docs = await _selected_certificates(db, body.cert_ids, user)
+    done = 0
+    errors: list[str] = []
+    for doc in docs:
+        try:
+            await _render_certificate(db, doc, "all")
+            done += 1
+        except Exception as exc:  # noqa: BLE001 — keep processing the rest
+            errors.append(str(exc))
+    return {"regenerated": done, "errors": errors}
+
+
+@router.post("/certificates/bulk-issue-date", response_model=dict)
+async def bulk_change_issue_date(body: CertificateBulkIn, user: dict = Depends(require_staff)):
+    """Set one issue date on the selected certificates, then regenerate their PDFs."""
+    if not body.completion_date:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose an issue date")
+    db = get_db()
+    docs = await _selected_certificates(db, body.cert_ids, user)
+    done = 0
+    errors: list[str] = []
+    for doc in docs:
+        try:
+            await db.certificates.update_one(
+                {"_id": doc["_id"]},
+                {
+                    "$set": {"completion_date": body.completion_date, "updated_at": _now()},
+                    "$unset": {"print_values.completion_date": ""},
+                },
+            )
+            doc["completion_date"] = body.completion_date
+            doc.setdefault("print_values", {}).pop("completion_date", None)
+            await _render_certificate(db, doc, "all")
+            done += 1
+        except Exception as exc:  # noqa: BLE001
+            errors.append(str(exc))
+    return {"updated": done, "errors": errors}
+
+
+@router.post("/certificates/bulk-download")
+async def bulk_download_certificates(body: CertificateBulkIn, user: dict = Depends(require_staff)):
+    """ZIP of the selected certificate PDFs."""
+    db = get_db()
+    docs = await _selected_certificates(db, body.cert_ids, user)
+    settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
+    institute_name = settings_doc.get("site_name", "LMS Institute")
+    issuer = settings_doc.get("certificate_issuer") or institute_name
+    footer = _certificate_footer(settings_doc)
+    verify_page = _verify_page_url(settings_doc)
+    abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for cert in docs:
+            values = build_print_values(cert, institute_name, issuer)
+            qr_png = generate_qr_image(_qr_verify_url(abs_verify, cert.get("cert_no") or ""))
+            pdf = generate_certificate_pdf(
+                cert_no=cert.get("cert_no") or "",
+                student_name=values["student_name"],
+                programme_name=values["programme_name"],
+                institute_name=institute_name,
+                completion_date=cert.get("completion_date"),
+                verify_url=abs_verify,
+                issuer=issuer,
+                final_grade=cert.get("final_grade"),
+                qr_image=qr_png,
+                footer=footer,
+                batch_label=_certificate_batch_label(cert),
+                duration_hours=_certificate_duration_hours(cert),
+            )
+            safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
+            archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="selected-certificates.zip"'},
+    )
+
+
+@router.post("/certificates/report")
+async def certificate_cards_report(body: CertificateReportIn, user: dict = Depends(require_staff)):
+    """Name-tag PDF for the selected certificates with only the ticked fields."""
+    db = get_db()
+    docs = await _selected_certificates(db, body.cert_ids, user)
+    rows = []
+    for doc in docs:
+        owner = await db.users.find_one({"_id": doc.get("user_id")}) or {}
+        rows.append(
+            {
+                "student_number": owner.get("student_number") or doc.get("student_number"),
+                "cert_no": doc.get("cert_no"),
+                "student_name": doc.get("student_name") or owner.get("name"),
+                "initial_name": owner.get("initial_name") or doc.get("student_initial_name"),
+                "address": owner.get("address"),
+                "phone": owner.get("phone"),
+            }
+        )
+    pdf = generate_certificate_cards(rows, body.fields)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="selected-certificates-report.pdf"'},
+    )
 
 
 async def _verify_lookup(db, cert_no: str) -> VerifyOut:

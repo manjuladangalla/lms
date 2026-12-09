@@ -35,6 +35,20 @@ class CertificateRegenerateIn(BaseModel):
     mode: Literal["all", "print", "system"] = "all"
 
 
+class CertificateBulkIn(BaseModel):
+    """Bulk actions for selected certificates."""
+
+    cert_ids: list[str]
+    completion_date: datetime | None = None
+
+
+class CertificateReportIn(BaseModel):
+    """Name-tag report for selected certificates."""
+
+    cert_ids: list[str]
+    fields: list[str] = []
+
+
 class CertFieldIn(BaseModel):
     """Partial field update — omitted/None values keep their current/default position."""
 

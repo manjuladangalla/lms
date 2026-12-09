@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, publicFileUrl } from "../../lib/api";
+import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
 import type { CertField, CertificateTemplate, Paged, Certificate } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Table } from "../../components/ui";
@@ -112,6 +112,19 @@ function CertificatesList() {
   const [dateValue, setDateValue] = useState("");
   const [dateBusy, setDateBusy] = useState(false);
   const [dateError, setDateError] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDateOpen, setBulkDateOpen] = useState(false);
+  const [bulkDateValue, setBulkDateValue] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportFields, setReportFields] = useState<Record<string, boolean>>({
+    student_number: true,
+    cert_no: true,
+    student_name: true,
+    initial_name: true,
+    address: true,
+    phone: true,
+  });
 
   const load = async () => {
     setLoading(true);
@@ -305,6 +318,137 @@ function CertificatesList() {
     }
   };
 
+  const toggleSelected = (id: string) =>
+    setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+
+  const pageIds = (data?.items || []).map((c) => c.id);
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+
+  const toggleAll = () =>
+    setSelected((current) =>
+      allSelected ? current.filter((id) => !pageIds.includes(id)) : Array.from(new Set([...current, ...pageIds])),
+    );
+
+  const postDownload = async (path: string, body: unknown, filename: string) => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error("Download failed");
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const requireSelection = () => {
+    if (selected.length === 0) {
+      toast.error("Select at least one certificate first");
+      return false;
+    }
+    return true;
+  };
+
+  const downloadSelected = async () => {
+    if (!requireSelection()) return;
+    setBulkBusy(true);
+    try {
+      await postDownload(
+        "/certificates/bulk-download",
+        { cert_ids: selected },
+        "selected-certificates.zip",
+      );
+      toast.success(`Downloaded ${selected.length} certificate(s)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const regenerateSelected = async () => {
+    if (!requireSelection()) return;
+    setBulkBusy(true);
+    try {
+      const res = await api.post<{ regenerated: number; errors?: string[] }>(
+        "/certificates/bulk-regenerate",
+        { cert_ids: selected },
+      );
+      await load();
+      toast.success(`Regenerated ${res.regenerated} certificate(s)`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Regenerate failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const openBulkDate = () => {
+    if (!requireSelection()) return;
+    setBulkDateValue(toDateInput(new Date().toISOString()));
+    setBulkDateOpen(true);
+  };
+
+  const applyBulkDate = async () => {
+    if (!bulkDateValue) {
+      toast.error("Choose an issue date");
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const res = await api.post<{ updated: number; errors?: string[] }>(
+        "/certificates/bulk-issue-date",
+        { cert_ids: selected, completion_date: fromDateInput(bulkDateValue) },
+      );
+      setBulkDateOpen(false);
+      await load();
+      toast.success(`Issue date updated on ${res.updated} certificate(s)`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Update failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const openReport = () => {
+    if (!requireSelection()) return;
+    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true });
+    setReportOpen(true);
+  };
+
+  const downloadReport = async () => {
+    const fields = Object.entries(reportFields)
+      .filter(([, checked]) => checked)
+      .map(([key]) => key);
+    if (fields.length === 0) {
+      toast.error("Tick at least one field to display");
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      await postDownload(
+        "/certificates/report",
+        { cert_ids: selected, fields },
+        "selected-certificates-report.pdf",
+      );
+      setReportOpen(false);
+      toast.success(`Report downloaded for ${selected.length} certificate(s)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -316,9 +460,43 @@ function CertificatesList() {
         <LoadingBlock />
       ) : (
         <>
-          <Table headers={["Certificate No", "Student", "Programme", "Grade", "Completed", "Status", "Actions"]}>
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface2/40 px-3 py-2">
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={allSelected}
+                onChange={toggleAll}
+              />
+              Select all ({selected.length} selected)
+            </label>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button variant="ghost" disabled={selected.length === 0 || bulkBusy} onClick={downloadSelected}>
+                Download selected (ZIP)
+              </Button>
+              <Button variant="ghost" disabled={selected.length === 0 || bulkBusy} onClick={regenerateSelected}>
+                Regenerate selected
+              </Button>
+              <Button variant="ghost" disabled={selected.length === 0 || bulkBusy} onClick={openBulkDate}>
+                Change issue date
+              </Button>
+              <Button variant="soft" disabled={selected.length === 0 || bulkBusy} onClick={openReport}>
+                Download report
+              </Button>
+            </div>
+          </div>
+          <Table headers={["Select", "Certificate No", "Student", "Programme", "Grade", "Completed", "Status", "Actions"]}>
             {(data?.items || []).map((c) => (
               <tr key={c.id} className="hover:bg-surface2/50">
+                <td className="px-3 py-3">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={selected.includes(c.id)}
+                    onChange={() => toggleSelected(c.id)}
+                    aria-label={`Select ${c.cert_no}`}
+                  />
+                </td>
                 <td className="px-4 py-3 font-mono text-sm font-semibold">{c.cert_no}</td>
                 <td className="px-4 py-3">
                   {c.print_values?.student_name || c.student_name}
@@ -500,6 +678,56 @@ function CertificatesList() {
           <Button variant="ghost" onClick={() => setDateEditing(null)}>Cancel</Button>
           <Button loading={dateBusy} onClick={saveIssueDate}>
             Update date &amp; regenerate
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal open={bulkDateOpen} onClose={() => setBulkDateOpen(false)} title={`Change issue date — ${selected.length} certificate(s)`}>
+        <p className="mb-3 text-xs text-muted">
+          The same issue date will be applied to every selected certificate, then their PDFs will be regenerated.
+        </p>
+        <Field label="Issue date">
+          <Input type="date" value={bulkDateValue} onChange={(e) => setBulkDateValue(e.target.value)} />
+        </Field>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setBulkDateOpen(false)}>Cancel</Button>
+          <Button loading={bulkBusy} onClick={applyBulkDate}>
+            Update &amp; regenerate selected
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal open={reportOpen} onClose={() => setReportOpen(false)} title={`Report fields — ${selected.length} certificate(s)`}>
+        <p className="mb-3 text-xs text-muted">
+          Tick the details to print on each student name-tag card. The PDF will contain one card per selected student.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            ["student_number", "Student No (registration no)"],
+            ["cert_no", "Certificate No (registration no)"],
+            ["student_name", "Full name"],
+            ["initial_name", "Name with initials"],
+            ["address", "Address"],
+            ["phone", "Telephone number"],
+          ].map(([key, label]) => (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface2/60"
+            >
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={Boolean(reportFields[key])}
+                onChange={(e) => setReportFields((f) => ({ ...f, [key]: e.target.checked }))}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setReportOpen(false)}>Cancel</Button>
+          <Button loading={bulkBusy} onClick={downloadReport}>
+            Download report PDF
           </Button>
         </div>
       </Modal>
