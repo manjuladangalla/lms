@@ -342,6 +342,14 @@ def _generate_sample_pdf(
             height=qh - 2 * pad,
         )
 
+    # Certificate heading (drawn dynamically so it can be sized and placed)
+    c.setFillColor(HexColor("#B08A3E"))
+    c.setFont("Times-Bold", 27)
+    c.drawCentredString(w / 2, h - 668 * sy, "CERTIFICATE OF COMPLETION")
+    c.setFillColor(HexColor("#1E1E1E"))
+    c.setFont("Times-Roman", 12.5)
+    c.drawCentredString(w / 2, h - 725 * sy, "This is to certify that")
+
     # Student name on the certificate (full name or name with initials per student setting)
     name_size = 21.0
     while name_size > 12 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
@@ -377,22 +385,22 @@ def _generate_sample_pdf(
     c.setFont("Times-Bold", prog_size)
     c.drawCentredString(w / 2, h - 971 * sy, programme_name)
 
-    # Signature places (left and right of the seal)
-    def signature(center_px: float, name: str, role: str) -> None:
+    # Signature places — both on the right side of the seal, stacked vertically
+    def signature(center_px: float, line_y_px: float, name: str, role: str) -> None:
         x = center_px * sx
-        line_y = h - 1323 * sy
+        line_y = h - line_y_px * sy
         c.setStrokeColor(HexColor("#8C6A2A"))
         c.setLineWidth(0.6)
-        c.line(x - 72 * sx, line_y, x + 72 * sx, line_y)
+        c.line(x - 65 * sx, line_y, x + 65 * sx, line_y)
         c.setFillColor(HexColor("#111111"))
-        c.setFont("Times-Bold", 8.8)
+        c.setFont("Times-Bold", 8.4)
         c.drawCentredString(x, line_y - 11, name)
         c.setFillColor(HexColor("#333333"))
-        c.setFont("Times-Roman", 8.0)
+        c.setFont("Times-Roman", 7.6)
         c.drawCentredString(x, line_y - 21, role)
 
-    signature(370, "D.J.B. Amarathunga", "Director & Secretary")
-    signature(865, "D.L.I. Dasanayaka", "Managing Director")
+    signature(835, 1262, "D.J.B. Amarathunga", "Director & Secretary")
+    signature(835, 1378, "D.L.I. Dasanayaka", "Managing Director")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
