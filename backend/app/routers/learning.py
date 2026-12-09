@@ -2,6 +2,7 @@ import io
 import random
 import zipfile
 from datetime import datetime, timezone
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -787,6 +788,15 @@ def _verify_page_url(settings_doc: dict) -> str:
     return f"{root}/verify" if root else "/verify"
 
 
+def _qr_verify_url(base: str, cert_no: str) -> str:
+    """Verification page URL that pre-fills and submits the certificate number."""
+    clean = (cert_no or "").strip()
+    if not clean:
+        return base
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}cert_no={quote(clean, safe='')}"
+
+
 def _certificate_footer(settings_doc: dict) -> dict:
     """Contact strip printed at the bottom of certificates."""
 
@@ -946,7 +956,7 @@ async def _issue_certificate_for(
     try:
         values = build_print_values(doc, institute_name, issuer)
         template = await _get_print_template(db)
-        qr_png = generate_qr_image(abs_verify)
+        qr_png = generate_qr_image(_qr_verify_url(abs_verify, cert_no))
         system_pdf = generate_certificate_pdf(
             cert_no=cert_no,
             student_name=values["student_name"],
@@ -1271,7 +1281,7 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
 
     try:
         values = build_print_values(doc, institute_name, issuer)
-        qr_png = generate_qr_image(abs_verify)
+        qr_png = generate_qr_image(_qr_verify_url(abs_verify, doc.get("cert_no") or ""))
         if mode in ("all", "system"):
             system_pdf = generate_certificate_pdf(
                 cert_no=doc.get("cert_no") or "",
@@ -1626,12 +1636,12 @@ async def download_programme_certificates(
     footer = _certificate_footer(settings_doc)
     verify_page = _verify_page_url(settings_doc)
     abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
-    qr_png = generate_qr_image(abs_verify)
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for cert in certs:
             values = build_print_values(cert, institute_name, issuer)
+            qr_png = generate_qr_image(_qr_verify_url(abs_verify, cert.get("cert_no") or ""))
             pdf = generate_certificate_pdf(
                 cert_no=cert.get("cert_no") or "",
                 student_name=values["student_name"],

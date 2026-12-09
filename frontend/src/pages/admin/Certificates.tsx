@@ -334,7 +334,7 @@ function CertificatesList() {
                 <td className="px-4 py-3"><Badge status={c.status} /></td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-2">
-                    <a href={`/verify/${c.cert_no}`} target="_blank" rel="noreferrer" className="btn-ghost px-3 py-1.5 text-xs">
+                    <a href={`/verify?cert_no=${encodeURIComponent(c.cert_no)}`} target="_blank" rel="noreferrer" className="btn-ghost px-3 py-1.5 text-xs">
                       Verify
                     </a>
                     {c.pdf_url && (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Calendar, FileText, IdCard, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
 import { api, publicFileUrl, API_BASE } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
@@ -14,7 +14,10 @@ interface VerifyResp {
 
 export default function Verify() {
   const { certNo } = useParams();
-  const [code, setCode] = useState(certNo || "");
+  const [searchParams] = useSearchParams();
+  const queryCertNo = searchParams.get("cert_no") || "";
+  const requestedCertNo = certNo || queryCertNo;
+  const [code, setCode] = useState(requestedCertNo);
   const [result, setResult] = useState<VerifyResp | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -35,11 +38,11 @@ export default function Verify() {
   }, []);
 
   useEffect(() => {
-    if (certNo) {
-      setCode(certNo);
-      check(certNo);
+    if (requestedCertNo) {
+      setCode(requestedCertNo);
+      check(requestedCertNo);
     }
-  }, [certNo, check]);
+  }, [requestedCertNo, check]);
 
   const c = result?.certificate;
 
