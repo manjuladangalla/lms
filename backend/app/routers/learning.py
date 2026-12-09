@@ -1417,7 +1417,11 @@ async def _refresh_certificate_grades(db, user_id: str, programme_id: str) -> No
 
 
 @router.get("/programmes/{pid}/marks")
-async def programme_marks(pid: str, staff: dict = Depends(require_staff)):
+async def programme_marks(
+    pid: str,
+    batch_id: str | None = Query(None),
+    staff: dict = Depends(require_staff),
+):
     """Marks sheet: per-module assignment scores, final exam, computed result, certificate."""
     db = get_db()
     programme = await _require_programme_owner(db, staff, pid)
@@ -1437,7 +1441,12 @@ async def programme_marks(pid: str, staff: dict = Depends(require_staff)):
 
     enrols = await db.enrolments.find({"programme_id": pid, "status": "active"}).to_list(2000)
     uids = list({e["user_id"] for e in enrols if e.get("user_id")})
-    users = await db.users.find({"_id": {"$in": uids}}).to_list(len(uids)) if uids else []
+    users_query: dict = {"_id": {"$in": uids}}
+    if batch_id:
+        users_query["batch_id"] = batch_id
+    users = await db.users.find(users_query).to_list(len(uids)) if uids else []
+    if batch_id:
+        uids = [u["_id"] for u in users]
     users_by_id = {u["_id"]: u for u in users}
 
     submissions = await db.assignment_submissions.find({"programme_id": pid}).to_list(10000)
@@ -1490,6 +1499,8 @@ async def programme_marks(pid: str, staff: dict = Depends(require_staff)):
                 "id": uid,
                 "name": user.get("name"),
                 "student_number": user.get("student_number"),
+                "batch_id": user.get("batch_id"),
+                "batch_name": user.get("batch_name"),
                 "modules": modules,
                 "final_exam": final,
                 "module_grades": module_grades,

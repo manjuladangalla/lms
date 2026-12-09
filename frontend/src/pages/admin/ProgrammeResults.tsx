@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Award, ClipboardList, Download, FileCheck2, Paperclip } from "lucide-react";
 import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import { Alert, Button, EmptyState, Input, LoadingBlock, Table } from "../../components/ui";
+import type { Batch } from "../../lib/types";
+import { Alert, Button, EmptyState, Input, LoadingBlock, Select, Table } from "../../components/ui";
 
 interface ModuleCell {
   subject_id: string;
@@ -26,6 +27,8 @@ interface StudentRow {
   id: string;
   name?: string;
   student_number?: string;
+  batch_id?: string | null;
+  batch_name?: string | null;
   modules: ModuleCell[];
   final_exam: FinalCell;
   module_grades: { module: string; hours?: number | null; grade: number | null }[];
@@ -54,19 +57,31 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [issuing, setIssuing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [issueDate, setIssueDate] = useState("");
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [batchFilter, setBatchFilter] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setData(await api.get<Resp>(`/programmes/${programmeId}/marks`));
+      const query = batchFilter ? `?batch_id=${encodeURIComponent(batchFilter)}` : "";
+      setData(await api.get<Resp>(`/programmes/${programmeId}/marks${query}`));
       setError("");
     } catch {
       setError("Unable to load the marks sheet");
     }
-  }, [programmeId]);
+  }, [programmeId, batchFilter]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    api.get<Batch[]>("/batches").then(setBatches).catch(() => setBatches([]));
+  }, []);
+
+  useEffect(() => {
+    // Selections refer to the visible rows — reset them when the filter changes
+    setSelected([]);
+  }, [batchFilter]);
 
   const saveModule = async (student: StudentRow, module: ModuleCell, key: string, raw: string) => {
     if (!module.assignment_id) {
@@ -326,10 +341,38 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-muted">Filter by batch</span>
+        <Select
+          value={batchFilter}
+          onChange={(e) => setBatchFilter(e.target.value)}
+          className="w-64"
+        >
+          <option value="">All batches</option>
+          {batches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
+        {batchFilter && (
+          <Button variant="ghost" onClick={() => setBatchFilter("")}>
+            Clear
+          </Button>
+        )}
+        <span className="text-xs text-muted">
+          Showing {students.length} student{students.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
       {modules.length === 0 || students.length === 0 ? (
         <EmptyState
-          title="Nothing to record yet"
-          subtitle="Add modules (with assignments) and enrol students first."
+          title={students.length === 0 && batchFilter ? "No students in this batch" : "Nothing to record yet"}
+          subtitle={
+            students.length === 0 && batchFilter
+              ? "Choose another batch or clear the filter."
+              : "Add modules (with assignments) and enrol students first."
+          }
         />
       ) : (
         <>
@@ -370,6 +413,9 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
                   <td className="px-4 py-3">
                     <div className="font-medium">{student.name || "—"}</div>
                     <div className="text-xs text-muted">{student.student_number || ""}</div>
+                    {student.batch_name && (
+                      <div className="text-xs text-muted">{student.batch_name}</div>
+                    )}
                   </td>
                 {student.modules.map((module) => (
                   <td key={module.subject_id} className="px-4 py-3">
