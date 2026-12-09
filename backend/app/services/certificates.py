@@ -193,7 +193,8 @@ BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
 FOOTER_DARK = HexColor("#A98338")
 FOOTER_MID = HexColor("#C6A45C")
-FOOTER_EDGE = HexColor("#1D2B45")  # dark-blue outline around the white footer text
+FOOTER_EDGE = HexColor("#1D2B45")  # dark-blue outline around the footer text
+FOOTER_TEXT = HexColor("#A9D6F5")  # light-blue fill
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -250,7 +251,7 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
 
 
 def _footer_text3d(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
-    """Embossed 3D white lettering with a light-gold depth and a thin gold rim."""
+    """Embossed light-blue lettering with a gold depth and a dark-blue rim."""
 
     def layer(dx: float, dy: float, colour, mode: int = 0, stroke_colour=None, lw: float = 0.0) -> None:
         obj = c.beginText(x + dx, y + dy)
@@ -271,8 +272,8 @@ def _footer_text3d(c: canvas.Canvas, x: float, y: float, text: str, size: float,
         layer(0.11 * i, -0.11 * i, FOOTER_DARK)
     layer(-0.45, 0.45, white)  # top-left white highlight (emboss)
     layer(0.14, -0.14, FOOTER_MID)  # soft mid-tone bevel
-    # top face: white fill with a thin dark-blue rim
-    layer(0.0, 0.0, white, mode=2, stroke_colour=FOOTER_EDGE, lw=0.9)
+    # top face: light-blue fill with a dark-blue rim
+    layer(0.0, 0.0, FOOTER_TEXT, mode=2, stroke_colour=FOOTER_EDGE, lw=0.6)
 
 
 def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
@@ -284,11 +285,11 @@ def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float)
     font, char = spec
     obj = c.beginText(x, y)
     obj.setFont(font, size)
-    obj.setTextRenderMode(2)  # white fill + dark-blue outline, matching the text
-    obj.setFillColor(white)
+    obj.setTextRenderMode(2)  # light-blue fill + dark-blue outline, matching the text
+    obj.setFillColor(FOOTER_TEXT)
     obj.setStrokeColor(FOOTER_EDGE)
     obj.textOut(char)
-    c.setLineWidth(0.7)
+    c.setLineWidth(0.5)
     c.drawText(obj)
     from reportlab.pdfbase import pdfmetrics
 
@@ -296,7 +297,7 @@ def _footer_icon3d(c: canvas.Canvas, kind: str, x: float, y: float, size: float)
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    """Embossed white contact line at the bottom of the certificate (no band)."""
+    """Embossed light-blue contact line at the bottom of the certificate (no band)."""
     items = [
         ("globe", footer.get("web")),
         ("phone", footer.get("hotline")),
@@ -526,6 +527,7 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
 
 
 
