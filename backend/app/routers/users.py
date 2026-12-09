@@ -87,6 +87,7 @@ async def list_users(
             {"passport_number": {"$regex": q, "$options": "i"}},
             {"address": {"$regex": q, "$options": "i"}},
             {"batch_name": {"$regex": q, "$options": "i"}},
+            {"section": {"$regex": q, "$options": "i"}},
             {"initial_name": {"$regex": q, "$options": "i"}},
         ]
     if role:
@@ -120,6 +121,13 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
     is_student = role == "student"
     address = (body.get("address") or "").strip() or None
     initial_name = (body.get("initial_name") or "").strip() or None
+    section = (body.get("section") or "").strip() or None
+    section_id = (body.get("section_id") or "").strip() or None
+    if section_id:
+        section_doc = await db.sections.find_one({"_id": section_id})
+        if not section_doc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Section not found")
+        section = section_doc.get("name")
     certificate_name_mode = body.get("certificate_name_mode") or "full"
     if certificate_name_mode not in ("full", "initial"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "certificate_name_mode must be full or initial")
@@ -177,6 +185,8 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         "batch_start_month": batch["batch_start_month"] if is_student else None,
         "batch_end_year": batch["batch_end_year"] if is_student else None,
         "batch_end_month": batch["batch_end_month"] if is_student else None,
+        "section_id": section_id if is_student else None,
+        "section": section if is_student else None,
         "nic_number": clean_identity(body.get("nic_number")),
         "passport_number": clean_identity(body.get("passport_number")),
         "joined_date": _as_dt(body.get("joined_date")) or datetime.now(timezone.utc),
@@ -236,6 +246,18 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
                     "batch_end_month": None,
                 }
             )
+    if "section" in data:
+        data["section"] = (data["section"] or "").strip() or None
+    if "section_id" in data:
+        section_id = (data.get("section_id") or "").strip() or None
+        data["section_id"] = section_id
+        if section_id:
+            section_doc = await db.sections.find_one({"_id": section_id})
+            if not section_doc:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Section not found")
+            data["section"] = section_doc.get("name")
+        else:
+            data["section"] = None
     if data:
         data["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user_id}, {"$set": data})

@@ -34,6 +34,7 @@ import AdminEnrolments from "./pages/admin/Enrolments";
 import AdminPayments from "./pages/admin/Payments";
 import AdminStudents from "./pages/admin/Students";
 import AdminBatches from "./pages/admin/Batches";
+import AdminSections from "./pages/admin/Sections";
 import AdminGrading from "./pages/admin/Grading";
 import AdminResults from "./pages/admin/Results";
 import AdminCertificates from "./pages/admin/Certificates";
@@ -121,6 +122,7 @@ export default function App() {
                 <Route path="payments" element={<Protected roles={["admin"]}><AdminPayments /></Protected>} />
                 <Route path="students" element={<Protected roles={["admin"]}><AdminStudents /></Protected>} />
                 <Route path="batches" element={<Protected roles={["admin"]}><AdminBatches /></Protected>} />
+                <Route path="sections" element={<Protected roles={["admin"]}><AdminSections /></Protected>} />
                 <Route path="grading" element={<AdminGrading />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="certificates" element={<AdminCertificates />} />

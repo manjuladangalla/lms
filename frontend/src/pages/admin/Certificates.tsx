@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
-import type { CertField, CertificateTemplate, Paged, Certificate } from "../../lib/types";
+import type { Batch, CertField, CertificateTemplate, Paged, Certificate, Section } from "../../lib/types";
 import { useAuth } from "../../store/auth";
-import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Table } from "../../components/ui";
+import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table } from "../../components/ui";
 import { toast } from "../../lib/toast";
 import { UserPicker, type PickerUser } from "../../components/UserPicker";
 
@@ -93,6 +93,10 @@ function CertificatesList() {
   const [data, setData] = useState<Paged<Certificate> | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [batchFilter, setBatchFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<PickerUser | null>(null);
@@ -129,7 +133,11 @@ function CertificatesList() {
   const load = async () => {
     setLoading(true);
     try {
-      setData(await api.get<Paged<Certificate>>(`/certificates?page=${page}&size=15${q ? `&q=${encodeURIComponent(q)}` : ""}`));
+      const params = new URLSearchParams({ page: String(page), size: "15" });
+      if (q) params.set("q", q);
+      if (batchFilter) params.set("batch_id", batchFilter);
+      if (sectionFilter) params.set("section_id", sectionFilter);
+      setData(await api.get<Paged<Certificate>>(`/certificates?${params.toString()}`));
     } finally {
       setLoading(false);
     }
@@ -137,7 +145,12 @@ function CertificatesList() {
 
   useEffect(() => {
     load();
-  }, [q, page]);
+  }, [q, page, batchFilter, sectionFilter]);
+
+  useEffect(() => {
+    api.get<Batch[]>("/batches").then(setBatches).catch(() => setBatches([]));
+    api.get<Section[]>("/sections").then(setSections).catch(() => setSections([]));
+  }, []);
 
   const openIssue = async () => {
     setPicked(null);
@@ -452,7 +465,29 @@ function CertificatesList() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Input className="max-w-sm" placeholder="Search cert no, student, programme..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input className="max-w-sm" placeholder="Search cert no, student, programme..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <Select
+            className="w-52"
+            value={batchFilter}
+            onChange={(e) => { setBatchFilter(e.target.value); setPage(1); }}
+          >
+            <option value="">All batches</option>
+            {batches.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </Select>
+          <Select
+            className="w-44"
+            value={sectionFilter}
+            onChange={(e) => { setSectionFilter(e.target.value); setPage(1); }}
+          >
+            <option value="">All sections</option>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </Select>
+        </div>
         <Button onClick={openIssue}>Issue Certificate</Button>
       </div>
 

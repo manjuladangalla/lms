@@ -1040,13 +1040,28 @@ async def my_certificates(user: dict = Depends(get_current_user)):
 
 
 @router.get("/certificates", response_model=Page[dict])
-async def admin_list_certificates(user: dict = Depends(require_staff), page: int = 1, size: int = 20, q: str | None = None):
+async def admin_list_certificates(
+    user: dict = Depends(require_staff),
+    page: int = 1,
+    size: int = 20,
+    q: str | None = None,
+    batch_id: str | None = Query(None),
+    section_id: str | None = Query(None),
+):
     db = get_db()
     query: dict = {}
     if user.get("role") != "admin":
         # Lecturers only see certificates from their own courses
         progs = await db.programmes.find({"$or": [{"created_by": None}, {"created_by": user["_id"]}]}).to_list(500)
         query["programme_id"] = {"$in": [p["_id"] for p in progs]}
+    if batch_id or section_id:
+        user_query: dict = {"role": "student"}
+        if batch_id:
+            user_query["batch_id"] = batch_id
+        if section_id:
+            user_query["section_id"] = section_id
+        matching = await db.users.find(user_query).to_list(5000)
+        query["user_id"] = {"$in": [u["_id"] for u in matching]}
     if q:
         query["$or"] = [
             {"cert_no": {"$regex": q, "$options": "i"}},
@@ -1605,6 +1620,7 @@ async def _refresh_certificate_grades(db, user_id: str, programme_id: str) -> No
 async def programme_marks(
     pid: str,
     batch_id: str | None = Query(None),
+    section_id: str | None = Query(None),
     staff: dict = Depends(require_staff),
 ):
     """Marks sheet: per-module assignment scores, final exam, computed result, certificate."""
@@ -1629,8 +1645,10 @@ async def programme_marks(
     users_query: dict = {"_id": {"$in": uids}}
     if batch_id:
         users_query["batch_id"] = batch_id
+    if section_id:
+        users_query["section_id"] = section_id
     users = await db.users.find(users_query).to_list(len(uids)) if uids else []
-    if batch_id:
+    if batch_id or section_id:
         uids = [u["_id"] for u in users]
     users_by_id = {u["_id"]: u for u in users}
 
@@ -1691,6 +1709,8 @@ async def programme_marks(
                 "address": user.get("address"),
                 "batch_id": user.get("batch_id"),
                 "batch_name": user.get("batch_name"),
+                "section_id": user.get("section_id"),
+                "section": user.get("section"),
                 "modules": modules,
                 "final_exam": final,
                 "module_grades": module_grades,

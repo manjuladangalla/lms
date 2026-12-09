@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Award, ClipboardList, Download, FileCheck2, Paperclip } from "lucide-react";
 import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import type { Batch } from "../../lib/types";
+import type { Batch, Section } from "../../lib/types";
 import { Alert, Button, EmptyState, Input, LoadingBlock, Select, Table } from "../../components/ui";
 
 interface ModuleCell {
@@ -34,6 +34,8 @@ interface StudentRow {
   address?: string | null;
   batch_id?: string | null;
   batch_name?: string | null;
+  section_id?: string | null;
+  section?: string | null;
   modules: ModuleCell[];
   final_exam: FinalCell;
   module_grades: { module: string; hours?: number | null; grade: number | null }[];
@@ -63,18 +65,23 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [selected, setSelected] = useState<string[]>([]);
   const [issueDate, setIssueDate] = useState("");
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [batchFilter, setBatchFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const query = batchFilter ? `?batch_id=${encodeURIComponent(batchFilter)}` : "";
+      const params = new URLSearchParams();
+      if (batchFilter) params.set("batch_id", batchFilter);
+      if (sectionFilter) params.set("section_id", sectionFilter);
+      const query = params.toString() ? `?${params.toString()}` : "";
       setData(await api.get<Resp>(`/programmes/${programmeId}/marks${query}`));
       setError("");
     } catch {
       setError("Unable to load the marks sheet");
     }
-  }, [programmeId, batchFilter]);
+  }, [programmeId, batchFilter, sectionFilter]);
 
   useEffect(() => {
     load();
@@ -82,12 +89,13 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
 
   useEffect(() => {
     api.get<Batch[]>("/batches").then(setBatches).catch(() => setBatches([]));
+    api.get<Section[]>("/sections").then(setSections).catch(() => setSections([]));
   }, []);
 
   useEffect(() => {
     // Selections refer to the visible rows — reset them when the filter changes
     setSelected([]);
-  }, [batchFilter, search]);
+  }, [batchFilter, sectionFilter, search]);
 
   const saveModule = async (student: StudentRow, module: ModuleCell, key: string, raw: string) => {
     if (!module.assignment_id) {
@@ -380,6 +388,24 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
             Clear
           </Button>
         )}
+        <span className="text-sm font-medium text-muted">Filter by section</span>
+        <Select
+          value={sectionFilter}
+          onChange={(e) => setSectionFilter(e.target.value)}
+          className="w-52"
+        >
+          <option value="">All sections</option>
+          {sections.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+        {sectionFilter && (
+          <Button variant="ghost" onClick={() => setSectionFilter("")}>
+            Clear
+          </Button>
+        )}
         <span className="text-xs text-muted">
           Showing {students.length} student{students.length === 1 ? "" : "s"}
         </span>
@@ -387,10 +413,10 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
 
       {modules.length === 0 || students.length === 0 ? (
         <EmptyState
-          title={students.length === 0 && batchFilter ? "No students in this batch" : "Nothing to record yet"}
+          title={students.length === 0 && (batchFilter || sectionFilter) ? "No students in this filter" : "Nothing to record yet"}
           subtitle={
-            students.length === 0 && batchFilter
-              ? "Choose another batch or clear the filter."
+            students.length === 0 && (batchFilter || sectionFilter)
+              ? "Choose another batch/section or clear the filters."
               : "Add modules (with assignments) and enrol students first."
           }
         />

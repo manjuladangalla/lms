@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import type { Batch, Paged, User } from "../../lib/types";
+import type { Batch, Paged, Section, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 
 const MONTHS = [
@@ -35,6 +35,7 @@ const empty = {
   student_number: "",
   address: "",
   batch_id: "",
+  section_id: "",
 };
 
 function monthOptions() {
@@ -91,6 +92,7 @@ export default function AdminStudents() {
     joined_date: "",
     address: "",
     batch_id: "",
+    section_id: "",
     avatar_url: "",
     nic_image_url: "",
     passport_image_url: "",
@@ -100,6 +102,9 @@ export default function AdminStudents() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [newBatch, setNewBatch] = useState({ ...emptyBatch });
   const [batchBusy, setBatchBusy] = useState(false);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [newSection, setNewSection] = useState("");
+  const [sectionBusy, setSectionBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -128,6 +133,42 @@ export default function AdminStudents() {
   useEffect(() => {
     loadBatches();
   }, []);
+
+  const loadSections = async () => {
+    try {
+      setSections(await api.get<Section[]>("/sections"));
+    } catch {
+      // keep current options
+    }
+  };
+
+  useEffect(() => {
+    loadSections();
+  }, []);
+
+  const createSection = async (target: "create" | "edit") => {
+    const name = newSection.trim();
+    if (!name) {
+      toast.error("Enter a section name first");
+      return;
+    }
+    setSectionBusy(true);
+    try {
+      const created = await api.post<Section>("/sections", { name });
+      await loadSections();
+      if (target === "create") {
+        setForm((f) => ({ ...f, section_id: created.id }));
+      } else {
+        setEditForm((f) => ({ ...f, section_id: created.id }));
+      }
+      setNewSection("");
+      toast.success("Section created and selected");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Could not create section");
+    } finally {
+      setSectionBusy(false);
+    }
+  };
 
   const createBatch = async (target: "create" | "edit") => {
     if (!newBatch.start_year || !newBatch.start_month || !newBatch.end_year || !newBatch.end_month) {
@@ -195,6 +236,7 @@ export default function AdminStudents() {
           joined_date: fromDateInput(form.joined_date) || undefined,
           address: form.address,
           batch_id: form.batch_id,
+          section_id: form.section_id || undefined,
           student_number: form.student_number.trim() || undefined,
         });
       }
@@ -251,6 +293,10 @@ export default function AdminStudents() {
           b.end_month === u.batch_end_month,
       )?.id ||
       "";
+    const matchedSection =
+      u.section_id ||
+      sections.find((s) => s.name.toLowerCase() === (u.section || "").toLowerCase())?.id ||
+      "";
     setEditForm({
       name: u.name || "",
       phone: u.phone || "",
@@ -262,6 +308,7 @@ export default function AdminStudents() {
       joined_date: toDateInput(u.joined_date || u.created_at),
       address: u.address || "",
       batch_id: matchedBatch,
+      section_id: matchedSection,
       avatar_url: u.avatar_url || "",
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
@@ -269,6 +316,7 @@ export default function AdminStudents() {
     });
     setEditUser(u);
     setNewBatch({ ...emptyBatch });
+    setNewSection("");
   };
 
   type DocKind = "photo" | "nic" | "passport" | "driving";
@@ -306,10 +354,11 @@ export default function AdminStudents() {
     setBusy(true);
     setError("");
     try {
-      const { batch_id, joined_date, ...rest } = editForm;
+      const { batch_id, section_id, joined_date, ...rest } = editForm;
       const payload = {
         ...rest,
         ...(batch_id && batch_id !== "__new" ? { batch_id } : {}),
+        ...(section_id && section_id !== "__new" ? { section_id } : {}),
         ...(editUser.role === "student" ? { joined_date: fromDateInput(joined_date) } : {}),
       };
       await api.patch(`/users/${editUser.id}`, payload);
@@ -404,6 +453,36 @@ export default function AdminStudents() {
             </Field>
           </div>
           <Button type="button" variant="soft" loading={batchBusy} onClick={() => createBatch(target)}>
+            Create and select
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  const sectionPicker = (value: string, onChange: (next: string) => void, target: "create" | "edit") => (
+    <div className="space-y-3">
+      <Field label="Section" hint="Pick an existing section or create a new one.">
+        <Select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Select section</option>
+          {sections.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+          <option value="__new">+ Create new section…</option>
+        </Select>
+      </Field>
+      {value === "__new" && (
+        <div className="space-y-3 rounded-xl border border-dashed border-border p-3">
+          <Field label="Section name" hint="e.g. Section A or Morning.">
+            <Input
+              value={newSection}
+              onChange={(e) => setNewSection(e.target.value)}
+              placeholder="e.g. Section A"
+            />
+          </Field>
+          <Button type="button" variant="soft" loading={sectionBusy} onClick={() => createSection(target)}>
             Create and select
           </Button>
         </div>
@@ -570,6 +649,11 @@ export default function AdminStudents() {
                   (next) => setEditForm({ ...editForm, batch_id: next }),
                   "edit",
                 )}
+                {sectionPicker(
+                  editForm.section_id,
+                  (next) => setEditForm({ ...editForm, section_id: next }),
+                  "edit",
+                )}
               </div>
             </div>
           )}
@@ -724,6 +808,7 @@ export default function AdminStudents() {
                   />
                 </Field>
                 {batchPicker(form.batch_id, (next) => setForm({ ...form, batch_id: next }), "create")}
+                {sectionPicker(form.section_id, (next) => setForm({ ...form, section_id: next }), "create")}
                 <Field label="Student number" hint="Leave blank to auto-generate (e.g. STU-00001). You can override it here.">
                   <Input
                     className="font-mono"

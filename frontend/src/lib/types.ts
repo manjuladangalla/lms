@@ -26,6 +26,8 @@ export interface User {
   batch_start_month?: number | null;
   batch_end_year?: number | null;
   batch_end_month?: number | null;
+  section?: string | null;
+  section_id?: string | null;
   nic_image_url?: string | null;
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;
@@ -40,6 +42,12 @@ export interface Batch {
   start_month: number;
   end_year: number;
   end_month: number;
+  student_count?: number;
+}
+
+export interface Section {
+  id: string;
+  name: string;
   student_count?: number;
 }
 
