@@ -108,6 +108,10 @@ function CertificatesList() {
   const [editIssueDate, setEditIssueDate] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
+  const [dateEditing, setDateEditing] = useState<Certificate | null>(null);
+  const [dateValue, setDateValue] = useState("");
+  const [dateBusy, setDateBusy] = useState(false);
+  const [dateError, setDateError] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -269,6 +273,38 @@ function CertificatesList() {
     }
   };
 
+  const openIssueDate = (c: Certificate) => {
+    setDateEditing(c);
+    setDateValue(toDateInput(c.completion_date));
+    setDateError("");
+  };
+
+  const saveIssueDate = async () => {
+    if (!dateEditing) return;
+    if (!dateValue) {
+      setDateError("Choose an issue date first");
+      return;
+    }
+    setDateBusy(true);
+    setDateError("");
+    try {
+      await api.put(`/certificates/${dateEditing.id}`, {
+        print_values: { completion_date: "" },
+        completion_date: fromDateInput(dateValue),
+      });
+      await api.post(`/certificates/${dateEditing.id}/regenerate`, { mode: "all" });
+      setDateEditing(null);
+      await load();
+      toast.success("Issue date updated and PDFs regenerated");
+    } catch (e) {
+      const message = e instanceof ApiError ? e.message : "Update failed";
+      setDateError(message);
+      toast.error(message);
+    } finally {
+      setDateBusy(false);
+    }
+  };
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -311,6 +347,9 @@ function CertificatesList() {
                         Print
                       </a>
                     )}
+                    <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => openIssueDate(c)}>
+                      Issue date
+                    </button>
                     <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => openEdit(c)}>
                       Edit details
                     </button>
@@ -441,6 +480,26 @@ function CertificatesList() {
           </Button>
           <Button loading={editBusy} onClick={() => saveEdit(true)}>
             Save & regenerate PDFs
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!dateEditing}
+        onClose={() => setDateEditing(null)}
+        title={dateEditing ? `Issue date — ${dateEditing.cert_no}` : ""}
+      >
+        {dateError && <div className="mb-4"><Alert type="error">{dateError}</Alert></div>}
+        <p className="mb-3 text-xs text-muted">
+          Set the date printed on this certificate, then regenerate both PDFs so the new date is applied.
+        </p>
+        <Field label="Issue date">
+          <Input type="date" value={dateValue} onChange={(e) => setDateValue(e.target.value)} />
+        </Field>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setDateEditing(null)}>Cancel</Button>
+          <Button loading={dateBusy} onClick={saveIssueDate}>
+            Update date &amp; regenerate
           </Button>
         </div>
       </Modal>

@@ -147,7 +147,7 @@ export default function AdminProgrammeEdit() {
 
   // Full programme payload — shared by "Save settings" and the image auto-save
   const programmePayload = (overrides: Record<string, unknown> = {}) => ({
-    type: programme?.type,
+    type: settingsForm.type || programme?.type,
     title: settingsForm.title,
     slug: programme?.slug,
     summary: settingsForm.summary || "",
@@ -904,6 +904,16 @@ export default function AdminProgrammeEdit() {
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="archived">Archived</option>
+              </Select>
+            </Field>
+            <Field label="Programme type" hint="Class, course or diploma.">
+              <Select
+                value={settingsForm.type || "course"}
+                onChange={(e) => setSettingsForm({ ...settingsForm, type: e.target.value as Programme["type"] })}
+              >
+                <option value="class">Class</option>
+                <option value="course">Course</option>
+                <option value="diploma">Diploma</option>
               </Select>
             </Field>
             <Field label="Price" hint={settingsForm.pricing_mode === "subscription" ? "Price per billing cycle" : settingsForm.pricing_mode === "per_lesson" || settingsForm.pricing_mode === "per_module" ? "Programme price (per-scope prices set on modules/lessons)" : "Full programme price"}>

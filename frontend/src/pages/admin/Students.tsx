@@ -30,6 +30,7 @@ const empty = {
   nic_number: "",
   passport_number: "",
   initial_name: "",
+  certificate_name_mode: "full",
   student_number: "",
   address: "",
   batch_id: "",
@@ -76,6 +77,7 @@ export default function AdminStudents() {
     passport_number: "",
     driving_licence_number: "",
     initial_name: "",
+    certificate_name_mode: "full",
     address: "",
     batch_id: "",
     avatar_url: "",
@@ -178,6 +180,7 @@ export default function AdminStudents() {
       if (isStudent) {
         Object.assign(payload, {
           initial_name: form.initial_name,
+          certificate_name_mode: form.certificate_name_mode,
           address: form.address,
           batch_id: form.batch_id,
           student_number: form.student_number.trim() || undefined,
@@ -232,6 +235,7 @@ export default function AdminStudents() {
       passport_number: u.passport_number || "",
       driving_licence_number: u.driving_licence_number || "",
       initial_name: u.initial_name || "",
+      certificate_name_mode: u.certificate_name_mode || "full",
       address: u.address || "",
       batch_id: matchedBatch,
       avatar_url: u.avatar_url || "",
@@ -483,13 +487,24 @@ export default function AdminStudents() {
             <Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
           </Field>
           {editUser?.role === "student" && (
-            <Field label="Name with initials" hint="Printed on the certificate, e.g. K. Weerasinghe.">
-              <Input
-                value={editForm.initial_name}
-                onChange={(e) => setEditForm({ ...editForm, initial_name: e.target.value })}
-                placeholder="e.g. K. Weerasinghe"
-              />
-            </Field>
+            <>
+              <Field label="Name with initials" hint="e.g. K. Weerasinghe.">
+                <Input
+                  value={editForm.initial_name}
+                  onChange={(e) => setEditForm({ ...editForm, initial_name: e.target.value })}
+                  placeholder="e.g. K. Weerasinghe"
+                />
+              </Field>
+              <Field label="Name on certificate" hint="Defaults to the full name.">
+                <Select
+                  value={editForm.certificate_name_mode}
+                  onChange={(e) => setEditForm({ ...editForm, certificate_name_mode: e.target.value })}
+                >
+                  <option value="full">Full name</option>
+                  <option value="initial">Name with initials</option>
+                </Select>
+              </Field>
+            </>
           )}
           <Field label="Phone">
             <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
@@ -638,12 +653,21 @@ export default function AdminStudents() {
             <div className="rounded-xl border border-border bg-surface2/50 p-3">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Student profile</p>
               <div className="space-y-3">
-                <Field label="Name with initials" hint="Printed on the certificate, e.g. K. Weerasinghe.">
+                <Field label="Name with initials" hint="e.g. K. Weerasinghe.">
                   <Input
                     value={form.initial_name}
                     onChange={(e) => setForm({ ...form, initial_name: e.target.value })}
                     placeholder="e.g. K. Weerasinghe"
                   />
+                </Field>
+                <Field label="Name on certificate" hint="Defaults to the full name.">
+                  <Select
+                    value={form.certificate_name_mode}
+                    onChange={(e) => setForm({ ...form, certificate_name_mode: e.target.value })}
+                  >
+                    <option value="full">Full name</option>
+                    <option value="initial">Name with initials</option>
+                  </Select>
                 </Field>
                 <Field label="Address" hint="Required for students.">
                   <Textarea

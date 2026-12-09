@@ -163,6 +163,18 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     )
     y = _paragraph(c, text, y, justify=True) - 8
 
+    from app.services.certificates import format_batch_label
+
+    batch_label = format_batch_label(
+        cert.get("student_batch_name"),
+        cert.get("student_batch_start_year"),
+        cert.get("student_batch_start_month"),
+        cert.get("student_batch_end_year"),
+        cert.get("student_batch_end_month"),
+    )
+    if batch_label:
+        y = _paragraph(c, batch_label, y, font="Times-Bold", color=NAVY) - 4
+
     y = _paragraph(c, "The course outline was as follows:", y, font="Times-Bold") - 2
 
     # ---------------- course outline ----------------
@@ -179,17 +191,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         for detail in module.get("details") or []:
             y = _paragraph(c, f"•  {detail}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13.8)
         y -= 6
-
-    total_hours = sum(float(m.get("hours") or 0) for m in modules) or 150
-    y -= 4
-    y = _paragraph(
-        c,
-        f"This programme consists of {int(total_hours)} hours of guided theory and practical sessions covering "
-        f"Speaking, Listening, Reading, and Writing skills (Effective Date of Completion: "
-        f"{_fmt_date(cert.get('completion_date'))}).",
-        y,
-        justify=True,
-    ) - 6
 
     y = _paragraph(c, f"This statement is issued at the request of {name}.", y, justify=True) - 10
 

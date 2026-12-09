@@ -109,6 +109,9 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
     is_student = role == "student"
     address = (body.get("address") or "").strip() or None
     initial_name = (body.get("initial_name") or "").strip() or None
+    certificate_name_mode = body.get("certificate_name_mode") or "full"
+    if certificate_name_mode not in ("full", "initial"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "certificate_name_mode must be full or initial")
     batch_id = (body.get("batch_id") or "").strip() or None
     batch = _clean_batch(body)
     if batch_id:
@@ -156,6 +159,7 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         ),
         "address": address if is_student else None,
         "initial_name": initial_name if is_student else None,
+        "certificate_name_mode": certificate_name_mode if is_student else None,
         "batch_id": batch_id if is_student else None,
         "batch_name": batch["batch_name"] if is_student else None,
         "batch_start_year": batch["batch_start_year"] if is_student else None,
@@ -194,6 +198,8 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
         data["address"] = (data["address"] or "").strip() or None
     if "initial_name" in data:
         data["initial_name"] = (data["initial_name"] or "").strip() or None
+    if "certificate_name_mode" in data:
+        data["certificate_name_mode"] = data["certificate_name_mode"] or "full"
     if "batch_name" in data:
         data["batch_name"] = (data["batch_name"] or "").strip() or None
     if "batch_id" in data:

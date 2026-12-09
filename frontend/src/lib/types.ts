@@ -18,6 +18,7 @@ export interface User {
   passport_number?: string | null;
   driving_licence_number?: string | null;
   initial_name?: string | null;
+  certificate_name_mode?: "full" | "initial" | null;
   address?: string | null;
   batch_id?: string | null;
   batch_name?: string | null;

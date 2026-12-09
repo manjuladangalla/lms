@@ -914,6 +914,7 @@ async def _issue_certificate_for(
         "programme_id": programme_id,
         "student_name": student["name"],
         "student_initial_name": (student.get("initial_name") or "").strip() or None,
+        "student_name_mode": student.get("certificate_name_mode") or "full",
         "student_batch_name": student.get("batch_name"),
         "student_batch_start_year": student.get("batch_start_year"),
         "student_batch_start_month": student.get("batch_start_month"),
@@ -957,7 +958,6 @@ async def _issue_certificate_for(
             final_grade=grade["final_grade"],
             qr_image=qr_png,
             footer=_certificate_footer(settings_doc),
-            student_initial_name=doc.get("student_initial_name") or "",
             batch_label=_certificate_batch_label(doc),
         )
         print_pdf = generate_certificate_print_pdf(
@@ -1250,6 +1250,10 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 if initial != doc.get("student_initial_name"):
                     doc["student_initial_name"] = initial
                     update["student_initial_name"] = initial
+                name_mode = owner.get("certificate_name_mode") or "full"
+                if name_mode != doc.get("student_name_mode"):
+                    doc["student_name_mode"] = name_mode
+                    update["student_name_mode"] = name_mode
                 if owner.get("name") and owner["name"] != doc.get("student_name"):
                     doc["student_name"] = owner["name"]
                     update["student_name"] = owner["name"]
@@ -1280,7 +1284,6 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 final_grade=doc.get("final_grade"),
                 qr_image=qr_png,
                 footer=_certificate_footer(settings_doc),
-                student_initial_name=doc.get("student_initial_name") or "",
                 batch_label=_certificate_batch_label(doc),
             )
             url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
@@ -1640,7 +1643,6 @@ async def download_programme_certificates(
                 final_grade=cert.get("final_grade"),
                 qr_image=qr_png,
                 footer=footer,
-                student_initial_name=cert.get("student_initial_name") or "",
                 batch_label=_certificate_batch_label(cert),
             )
             safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
@@ -1699,3 +1701,4 @@ async def verify_transcript(cert_no: str = Query(..., min_length=1)):
 @router.get("/verify/{cert_no}", response_model=VerifyOut)
 async def verify_certificate(cert_no: str):
     return await _verify_lookup(get_db(), cert_no)
+

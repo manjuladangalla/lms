@@ -105,10 +105,13 @@ def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
     overrides = doc.get("print_values") or {}
     final_grade = doc.get("final_grade")
     grade_str = f"{final_grade}%" if final_grade is not None else "—"
+    full_name = doc.get("student_name") or ""
+    initial_name = (doc.get("student_initial_name") or "").strip()
+    cert_name = initial_name if (doc.get("student_name_mode") or "full") == "initial" and initial_name else full_name
     defaults = {
         "heading": "CERTIFICATE OF COMPLETION",
         "institute_name": institute_name,
-        "student_name": doc.get("student_name") or "",
+        "student_name": cert_name,
         "programme_name": doc.get("certificate_title") or doc.get("programme_name") or "",
         "completion_date": _fmt_date(doc.get("completion_date")),
         "final_grade": f"Final Grade: {grade_str}",
@@ -191,7 +194,7 @@ BAND = HexColor("#13284D")
 GOLD_ICON = HexColor("#E7C46B")
 FOOTER_DARK = HexColor("#A98338")
 FOOTER_MID = HexColor("#C6A45C")
-FOOTER_TEXT = HexColor("#8CC4EA")  # light-blue text, no outline
+FOOTER_TEXT = HexColor("#5B9BD5")  # deeper light-blue text, no outline
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -340,7 +343,6 @@ def _generate_sample_pdf(
     completion_date: datetime | date | None,
     qr_image: bytes | None,
     footer: dict | None = None,
-    student_initial_name: str = "",
     batch_label: str = "",
 ) -> bytes:
     """Draw the student's details onto the sample certificate artwork (A4 portrait).
@@ -372,20 +374,13 @@ def _generate_sample_pdf(
             height=qh - 2 * pad,
         )
 
-    # Student full name (bold serif, centred above the gold rule)
+    # Student name on the certificate (full name or name with initials per student setting)
     name_size = 24.0
     while name_size > 13 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
         name_size -= 0.5
     c.setFillColor(HexColor("#141414"))
     c.setFont("Times-Bold", name_size)
     c.drawCentredString(w / 2, h - 854 * sy, student_name)
-
-    # Name with initials — shown underneath when it differs from the full name
-    initials = " ".join((student_initial_name or "").split())
-    if initials and initials.lower() != student_name.strip().lower():
-        c.setFillColor(HexColor("#102642"))
-        c.setFont("Times-Italic", 12.5)
-        c.drawCentredString(w / 2, h - 885 * sy, f"({initials})")
 
     # Batch start → end (replaces the old "Course Duration" line)
     if batch_label:
@@ -431,7 +426,6 @@ def generate_certificate_pdf(
     final_grade: float | None = None,
     qr_image: bytes | None = None,
     footer: dict | None = None,
-    student_initial_name: str = "",
     batch_label: str = "",
 ) -> bytes:
     """Downloadable certificate. Uses the sample artwork when available, otherwise
@@ -444,7 +438,6 @@ def generate_certificate_pdf(
             completion_date=completion_date,
             qr_image=qr_image,
             footer=footer,
-            student_initial_name=student_initial_name,
             batch_label=batch_label,
         )
 
