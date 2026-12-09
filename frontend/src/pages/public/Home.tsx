@@ -378,7 +378,7 @@ export default function Home() {
           <div className="relative mx-auto w-full max-w-md">
             <div className="absolute -inset-3 -z-10 rounded-3xl bg-gradient-to-br from-primary/20 via-transparent to-primary2/20 blur-2xl" />
             <img
-              src="/certificate-sample.jpg"
+              src="/certificate-home-sample.jpg"
               alt="Sample Nexus Academy certificate of completion"
               className="w-full rounded-2xl border border-border shadow-soft"
               loading="lazy"
