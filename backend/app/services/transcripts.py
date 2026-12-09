@@ -210,7 +210,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.line(RIGHT - 150, sig_y, RIGHT, sig_y)
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
-    c.drawCentredString(RIGHT - 75, sig_y - 14, "Upul Dasanayaka")
+    c.drawCentredString(RIGHT - 75, sig_y - 14, "D.L.I. Dasanayaka")
     c.setFont("Times-Roman", 9)
     c.setFillColor(MUTED)
     c.drawCentredString(RIGHT - 75, sig_y - 26, "Managing Director")

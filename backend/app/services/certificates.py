@@ -311,6 +311,7 @@ def _generate_sample_pdf(
     qr_image: bytes | None,
     footer: dict | None = None,
     batch_label: str = "",
+    duration_hours: int | None = None,
 ) -> bytes:
     """Draw the student's details onto the sample certificate artwork (A4 portrait).
 
@@ -342,29 +343,56 @@ def _generate_sample_pdf(
         )
 
     # Student name on the certificate (full name or name with initials per student setting)
-    name_size = 24.0
-    while name_size > 13 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
+    name_size = 21.0
+    while name_size > 12 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
         name_size -= 0.5
     c.setFillColor(HexColor("#141414"))
     c.setFont("Times-Bold", name_size)
     c.drawCentredString(w / 2, h - 854 * sy, student_name)
 
-    # Batch start → end (replaces the old "Course Duration" line)
+    # Programme duration (above the start/end dates)
+    if duration_hours:
+        duration_label = f"Course Duration: {int(duration_hours)} Hours"
+        duration_size = 11.5
+        while duration_size > 8 and c.stringWidth(duration_label, "Times-Bold", duration_size) > w - 170:
+            duration_size -= 0.25
+        c.setFillColor(HexColor("#102642"))
+        c.setFont("Times-Bold", duration_size)
+        c.drawCentredString(w / 2, h - 1013 * sy, duration_label)
+
+    # Batch start → end
     if batch_label:
-        batch_size = 12.5
+        batch_size = 11.5
         while batch_size > 8 and c.stringWidth(batch_label, "Times-Bold", batch_size) > w - 170:
             batch_size -= 0.25
         c.setFillColor(HexColor("#102642"))
         c.setFont("Times-Bold", batch_size)
-        c.drawCentredString(w / 2, h - 1033 * sy, batch_label)
+        c.drawCentredString(w / 2, h - 1040 * sy, batch_label)
 
     # Programme (navy, centred)
-    prog_size = 17.0
+    prog_size = 15.0
     while prog_size > 10 and c.stringWidth(programme_name, "Times-Bold", prog_size) > w - 150:
         prog_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-Bold", prog_size)
     c.drawCentredString(w / 2, h - 971 * sy, programme_name)
+
+    # Signature places (left and right of the seal)
+    def signature(center_px: float, name: str, role: str) -> None:
+        x = center_px * sx
+        line_y = h - 1323 * sy
+        c.setStrokeColor(HexColor("#8C6A2A"))
+        c.setLineWidth(0.6)
+        c.line(x - 72 * sx, line_y, x + 72 * sx, line_y)
+        c.setFillColor(HexColor("#111111"))
+        c.setFont("Times-Bold", 8.8)
+        c.drawCentredString(x, line_y - 11, name)
+        c.setFillColor(HexColor("#333333"))
+        c.setFont("Times-Roman", 8.0)
+        c.drawCentredString(x, line_y - 21, role)
+
+    signature(370, "D.J.B. Amarathunga", "Director & Secretary")
+    signature(865, "D.L.I. Dasanayaka", "Managing Director")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
@@ -394,6 +422,7 @@ def generate_certificate_pdf(
     qr_image: bytes | None = None,
     footer: dict | None = None,
     batch_label: str = "",
+    duration_hours: int | None = None,
 ) -> bytes:
     """Downloadable certificate. Uses the sample artwork when available, otherwise
     falls back to the plain reportlab design."""
@@ -406,6 +435,7 @@ def generate_certificate_pdf(
             qr_image=qr_image,
             footer=footer,
             batch_label=batch_label,
+            duration_hours=duration_hours,
         )
 
     buf = io.BytesIO()

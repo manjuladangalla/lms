@@ -833,6 +833,11 @@ def _certificate_batch_label(doc: dict) -> str:
     )
 
 
+def _certificate_duration_hours(doc: dict) -> int | None:
+    hours = sum(float(m.get("hours") or 0) for m in (doc.get("module_grades") or []))
+    return int(round(hours)) if hours > 0 else None
+
+
 async def _refresh_verify_cache(db, doc: dict) -> None:
     payload = serialize(doc)
     payload.pop("qr_token", None)
@@ -969,6 +974,7 @@ async def _issue_certificate_for(
             qr_image=qr_png,
             footer=_certificate_footer(settings_doc),
             batch_label=_certificate_batch_label(doc),
+            duration_hours=_certificate_duration_hours(doc),
         )
         print_pdf = generate_certificate_print_pdf(
             values=values, template=template, qr_image=qr_png, verify_url=abs_verify
@@ -1295,6 +1301,7 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 qr_image=qr_png,
                 footer=_certificate_footer(settings_doc),
                 batch_label=_certificate_batch_label(doc),
+                duration_hours=_certificate_duration_hours(doc),
             )
             url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
             if url:
@@ -1654,6 +1661,7 @@ async def download_programme_certificates(
                 qr_image=qr_png,
                 footer=footer,
                 batch_label=_certificate_batch_label(cert),
+                duration_hours=_certificate_duration_hours(cert),
             )
             safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
             archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)
