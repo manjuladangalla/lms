@@ -139,9 +139,9 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     # ---------------- header ----------------
     logo_size = 70
     if LOGO.exists():
-        c.drawImage(str(LOGO), LEFT, H - 162, width=logo_size, height=logo_size, mask="auto")
+        c.drawImage(str(LOGO), LEFT, H - 166, width=logo_size, height=logo_size, mask="auto")
 
-    name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY"
+    name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
     addr_text = "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka"
     contact_1 = "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025"
@@ -149,28 +149,26 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     head_cx = W / 2 + 28
 
     c.setFillColor(NAVY)
-    c.setFont("Helvetica-Bold", 15.5)
-    c.drawCentredString(head_cx, H - 118, name_text)
-    c.setFont("Helvetica-Bold", 13.0)
-    c.drawCentredString(head_cx, H - 134, "(PVT) LTD")
+    c.setFont("Helvetica-Bold", 12.5)
+    c.drawCentredString(head_cx, H - 95, name_text)
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica-Bold", 9.0)
-    c.drawCentredString(head_cx, H - 150, reg_text)
-    c.drawCentredString(head_cx, H - 163, addr_text)
-    c.drawCentredString(head_cx, H - 176, contact_1)
-    c.drawCentredString(head_cx, H - 189, contact_2)
+    c.drawCentredString(head_cx, H - 112, reg_text)
+    c.drawCentredString(head_cx, H - 125, addr_text)
+    c.drawCentredString(head_cx, H - 138, contact_1)
+    c.drawCentredString(head_cx, H - 151, contact_2)
 
     # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.5)
-    c.line(LEFT, H - 202, RIGHT, H - 202)
+    c.line(LEFT, H - 164, RIGHT, H - 164)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 205, RIGHT, H - 205)
+    c.line(LEFT, H - 167, RIGHT, H - 167)
 
     # ---------------- reference / date ----------------
-    y = H - 220
+    y = H - 182
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
