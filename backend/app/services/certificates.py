@@ -192,7 +192,7 @@ def generate_certificate_print_pdf(
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_TEXT = HexColor("#364EB7")  # dark blue footer text
+FOOTER_TEXT = HexColor("#243478")  # dark blue footer text
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -249,17 +249,34 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
 
 
 def _footer_text(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
-    """Flat single-colour footer text (no outline, shadow or 3D layers)."""
+    """Footer text with a white outline so it stays readable on dark ribbons."""
     obj = c.beginText(x, y)
     obj.setHorizScale(scale)
     obj.setFont(FOOTER_FONT, size)
+    obj.setTextRenderMode(2)
     obj.setFillColor(FOOTER_TEXT)
+    obj.setStrokeColor(white)
     obj.textOut(text)
+    c.setLineWidth(0.7)
     c.drawText(obj)
 
 
 def _footer_icon(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
-    return _icon(c, kind, x, y, size, FOOTER_TEXT)
+    spec = ICON_GLYPHS.get(kind)
+    if not spec:
+        return 0.0
+    font, char = spec
+    obj = c.beginText(x, y)
+    obj.setFont(font, size)
+    obj.setTextRenderMode(2)
+    obj.setFillColor(FOOTER_TEXT)
+    obj.setStrokeColor(white)
+    obj.textOut(char)
+    c.setLineWidth(0.6)
+    c.drawText(obj)
+    from reportlab.pdfbase import pdfmetrics
+
+    return pdfmetrics.stringWidth(char, font, size)
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
@@ -417,7 +434,7 @@ def _generate_sample_pdf(
 
     # Red seal moved to the bottom-left (where the QR used to be)
     if SEAL.exists():
-        seal_px = 250
+        seal_px = 260
         c.drawImage(
             ImageReader(str(SEAL)),
             (200 - seal_px / 2) * sx,
