@@ -343,7 +343,7 @@ def _generate_sample_pdf(
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
     # Verification QR — on the right, below the batch dates
-    qx, qy = 890 * sx, h - 1381 * sy
+    qx, qy = 890 * sx, h - 1419 * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -434,10 +434,12 @@ def _generate_sample_pdf(
     # Red seal moved to the bottom-left (where the QR used to be)
     if SEAL.exists():
         seal_px = 280
+        from reportlab.lib.units import cm
+
         c.drawImage(
             ImageReader(str(SEAL)),
             (208 - seal_px / 2) * sx,
-            h - (1269 + seal_px / 2) * sy,
+            2.2 * cm,
             width=seal_px * sx,
             height=seal_px * sy,
             mask="auto",
@@ -446,7 +448,7 @@ def _generate_sample_pdf(
     # Signatures side-by-side in the centre-bottom area
     def signature(center_px: float, name: str, role: str) -> None:
         x = center_px * sx
-        line_y = h - 1282 * sy
+        line_y = h - 1368 * sy
         c.setStrokeColor(HexColor("#333333"))
         c.setLineWidth(0.7)
         c.setDash(1, 2.2)
@@ -465,8 +467,8 @@ def _generate_sample_pdf(
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 11.5)
-    c.drawString(118 * sx, h - 1431 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
-    c.drawString(118 * sx, h - 1460 * sy, f"Registration No: {cert_no}")
+    c.drawCentredString(w / 2, h - 1150 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
+    c.drawCentredString(w / 2, h - 1178 * sy, f"Registration No: {cert_no}")
 
     # Contact footer, to the right of the QR so nothing overlaps
     if footer:
@@ -580,6 +582,10 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+
+
+
 
 
 
