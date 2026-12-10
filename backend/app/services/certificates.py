@@ -249,70 +249,39 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
 
 
 def _footer_text(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
-    """Footer text with a white outline outside a full-weight dark-blue fill."""
-    outline = c.beginText(x, y)
-    outline.setHorizScale(scale)
-    outline.setFont(FOOTER_FONT, size)
-    outline.setTextRenderMode(1)
-    outline.setStrokeColor(white)
-    outline.setCharSpace(0.45)
-    outline.textOut(text)
-    c.setLineWidth(0.9)
-    c.drawText(outline)
-
-    fill = c.beginText(x, y)
-    fill.setHorizScale(scale)
-    fill.setFont(FOOTER_FONT, size)
-    fill.setTextRenderMode(2)
-    fill.setFillColor(FOOTER_TEXT)
-    fill.setStrokeColor(FOOTER_TEXT)
-    fill.setCharSpace(0.45)
-    fill.textOut(text)
-    c.setLineWidth(0.6)
-    c.drawText(fill)
+    """Flat dark-blue footer text with letter spacing (no outline)."""
+    obj = c.beginText(x, y)
+    obj.setHorizScale(scale)
+    obj.setFont(FOOTER_FONT, size)
+    obj.setCharSpace(0.45)
+    obj.setFillColor(FOOTER_TEXT)
+    obj.textOut(text)
+    c.drawText(obj)
 
 
 def _footer_icon(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
-    spec = ICON_GLYPHS.get(kind)
-    if not spec:
-        return 0.0
-    font, char = spec
-    outline = c.beginText(x, y)
-    outline.setFont(font, size)
-    outline.setTextRenderMode(1)
-    outline.setStrokeColor(white)
-    outline.textOut(char)
-    c.setLineWidth(0.9)
-    c.drawText(outline)
-
-    fill = c.beginText(x, y)
-    fill.setFont(font, size)
-    fill.setTextRenderMode(2)
-    fill.setFillColor(FOOTER_TEXT)
-    fill.setStrokeColor(FOOTER_TEXT)
-    fill.textOut(char)
-    c.setLineWidth(0.5)
-    c.drawText(fill)
-
-    from reportlab.pdfbase import pdfmetrics
-
-    return pdfmetrics.stringWidth(char, font, size)
+    return _icon(c, kind, x, y, size, FOOTER_TEXT)
 
 
 def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: float = 533) -> None:
-    """Flat single-colour contact line at the bottom of the certificate (no band)."""
-    items = [
+    """Two-line contact footer: contact details, then address underneath."""
+    line1 = [
         ("globe", footer.get("web")),
         ("phone", footer.get("hotline")),
         ("whatsapp", footer.get("whatsapp")),
-        ("pin", footer.get("address")),
     ]
-    entries = [
-        (kind, " ".join(str(value).split()))
-        for kind, value in items
-        if value and str(value).strip()
-    ]
-    if not entries:
+    line2 = [("pin", footer.get("address"))]
+
+    def clean(items):
+        return [
+            (kind, " ".join(str(value).split()))
+            for kind, value in items
+            if value and str(value).strip()
+        ]
+
+    entries1 = clean(line1)
+    entries2 = clean(line2)
+    if not entries1 and not entries2:
         return
 
     from reportlab.pdfbase import pdfmetrics
@@ -320,26 +289,35 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     icon_size = 13.2
     gap = 8.0
     size = 13.2
-    icon_width = sum(
-        pdfmetrics.stringWidth(ICON_GLYPHS[k][1], ICON_GLYPHS[k][0], icon_size)
-        for k, _ in entries
-        if k in ICON_GLYPHS
-    )
-    text_width = sum(c.stringWidth(text, FOOTER_FONT, size) for _, text in entries)
     char_space = 0.45
-    extra_space = char_space * sum(max(0, len(t) - 1) for _, t in entries)
-    fixed = icon_width + len(entries) * (3.2 + gap) + extra_space
-    # Keep the type large; condense horizontally only if the data is long
-    span = 500.0
-    scale = max(72.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
+    span = (x1 - x0) + 8.0
 
-    y = 40.0
-    cursor = 60.0
-    for kind, text in entries:
-        width = _footer_icon(c, kind, cursor, y, icon_size)
-        cursor += width + 3.2
-        _footer_text(c, cursor, y, text, size, scale)
-        cursor += c.stringWidth(text, FOOTER_FONT, size) * (scale / 100.0) + char_space * max(0, len(text) - 1) * (scale / 100.0) + gap
+    def draw_line(entries, y: float, font_size: float = size, icon_px: float = icon_size) -> None:
+        if not entries:
+            return
+        icon_width = sum(
+            pdfmetrics.stringWidth(ICON_GLYPHS[k][1], ICON_GLYPHS[k][0], icon_px)
+            for k, _ in entries
+            if k in ICON_GLYPHS
+        )
+        text_width = sum(c.stringWidth(text, FOOTER_FONT, font_size) for _, text in entries)
+        extra_space = char_space * sum(max(0, len(t) - 1) for _, t in entries)
+        fixed = icon_width + len(entries) * (3.2 + gap) + extra_space
+        scale = max(60.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
+        total = icon_width + text_width * (scale / 100.0) + len(entries) * (3.2 + gap) + extra_space * (scale / 100.0)
+        cursor = x0 + max(0.0, (span - total) / 2)
+        for kind, text in entries:
+            width = _footer_icon(c, kind, cursor, y, icon_px)
+            cursor += width + 3.2
+            _footer_text(c, cursor, y, text, font_size, scale)
+            cursor += (
+                c.stringWidth(text, FOOTER_FONT, font_size) * (scale / 100.0)
+                + char_space * max(0, len(text) - 1) * (scale / 100.0)
+                + gap
+            )
+
+    draw_line(entries1, 48.0)
+    draw_line(entries2, 32.0, font_size=11.5, icon_px=11.5)
 
 
 def _generate_sample_pdf(
@@ -456,11 +434,11 @@ def _generate_sample_pdf(
 
     # Red seal moved to the bottom-left (where the QR used to be)
     if SEAL.exists():
-        seal_px = 260
+        seal_px = 280
         c.drawImage(
             ImageReader(str(SEAL)),
-            (200 - seal_px / 2) * sx,
-            h - (1310 + seal_px / 2) * sy,
+            (208 - seal_px / 2) * sx,
+            h - (1287 + seal_px / 2) * sy,
             width=seal_px * sx,
             height=seal_px * sy,
             mask="auto",
