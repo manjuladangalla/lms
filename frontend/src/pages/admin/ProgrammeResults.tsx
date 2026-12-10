@@ -73,6 +73,10 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     initial_name: true,
     address: true,
     phone: true,
+    batch: true,
+    section: true,
+    joined_date: true,
+    certificate_name: true,
   });
   const [reportBusy, setReportBusy] = useState(false);
   const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
@@ -289,7 +293,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
       toast.error("Select at least one student first");
       return;
     }
-    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true });
+    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true, batch: true, section: true, joined_date: true, certificate_name: true });
     setReportOpen(true);
   };
 
@@ -625,6 +629,10 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
             ["initial_name", "Name with initials"],
             ["address", "Address"],
             ["phone", "Telephone number"],
+            ["batch", "Batch"],
+            ["section", "Section"],
+            ["joined_date", "Joined date"],
+            ["certificate_name", "Certificate name"],
           ].map(([key, label]) => (
             <label
               key={key}

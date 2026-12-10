@@ -129,6 +129,10 @@ function CertificatesList() {
     initial_name: true,
     address: true,
     phone: true,
+    batch: true,
+    section: true,
+    joined_date: true,
+    certificate_name: true,
   });
   const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
 
@@ -436,7 +440,7 @@ function CertificatesList() {
 
   const openReport = () => {
     if (!requireSelection()) return;
-    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true });
+    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true, batch: true, section: true, joined_date: true, certificate_name: true });
     setReportOpen(true);
   };
 
@@ -748,6 +752,10 @@ function CertificatesList() {
             ["initial_name", "Name with initials"],
             ["address", "Address"],
             ["phone", "Telephone number"],
+            ["batch", "Batch"],
+            ["section", "Section"],
+            ["joined_date", "Joined date"],
+            ["certificate_name", "Certificate name"],
           ].map(([key, label]) => (
             <label
               key={key}

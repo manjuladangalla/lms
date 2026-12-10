@@ -847,6 +847,27 @@ def _registration_sort_key(row: dict):
     return (0, reg) if reg else (1, "")
 
 
+def _date_text(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%d %B %Y")
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).strftime("%d %B %Y")
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _user_batch_label(user: dict) -> str:
+    return format_batch_label(
+        user.get("batch_name"),
+        user.get("batch_start_year"),
+        user.get("batch_start_month"),
+        user.get("batch_end_year"),
+        user.get("batch_end_month"),
+    )
+
+
 async def _refresh_verify_cache(db, doc: dict) -> None:
     payload = serialize(doc)
     payload.pop("qr_token", None)
@@ -1517,6 +1538,10 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
                 "initial_name": owner.get("initial_name") or doc.get("student_initial_name"),
                 "address": owner.get("address"),
                 "phone": owner.get("phone"),
+                "batch": _certificate_batch_label(doc),
+                "section": owner.get("section"),
+                "joined_date": _date_text(owner.get("joined_date")),
+                "certificate_name": doc.get("certificate_title") or doc.get("programme_name"),
             }
         )
     rows.sort(key=_registration_sort_key)
@@ -1567,6 +1592,12 @@ async def programme_students_report(
                 "initial_name": user.get("initial_name"),
                 "address": user.get("address"),
                 "phone": user.get("phone"),
+                "batch": _user_batch_label(user),
+                "section": user.get("section"),
+                "joined_date": _date_text(user.get("joined_date")),
+                "certificate_name": (programme.get("certificate_title") or "").strip()
+                or programme.get("title")
+                or cert.get("certificate_title"),
             }
         )
     rows.sort(key=_registration_sort_key)

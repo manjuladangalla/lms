@@ -63,8 +63,8 @@ def _paragraph(
     y: float,
     *,
     font: str = "Times-Roman",
-    size: float = 10.5,
-    leading: float = 13.8,
+    size: float = 11.0,
+    leading: float = 14.5,
     color=INK,
     width: float = CONTENT_W,
     x: float = LEFT,
@@ -103,37 +103,40 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         c.drawImage(str(LETTERHEAD), 0, 0, width=W, height=H)
 
     # ---------------- header ----------------
-    logo_size = 100
+    logo_size = 70
     if LOGO.exists():
-        c.drawImage(str(LOGO), (W - logo_size) / 2, H - 116, width=logo_size, height=logo_size, mask="auto")
+        c.drawImage(str(LOGO), LEFT, H - 162, width=logo_size, height=logo_size, mask="auto")
 
-    name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
+    name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
     addr_text = "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka"
     contact_1 = "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025"
     contact_2 = "Email: nexuslpa@gmail.com   |   web: nexusacademy.lk"
+    head_cx = W / 2 + 28
 
     c.setFillColor(NAVY)
-    c.setFont("Helvetica-Bold", 14.5)
-    c.drawCentredString(W / 2, H - 138, name_text)
+    c.setFont("Helvetica-Bold", 15.5)
+    c.drawCentredString(head_cx, H - 118, name_text)
+    c.setFont("Helvetica-Bold", 13.0)
+    c.drawCentredString(head_cx, H - 134, "(PVT) LTD")
 
     c.setFillColor(MUTED)
-    c.setFont("Helvetica-Bold", 9.3)
-    c.drawCentredString(W / 2, H - 154, reg_text)
-    c.drawCentredString(W / 2, H - 167, addr_text)
-    c.drawCentredString(W / 2, H - 180, contact_1)
-    c.drawCentredString(W / 2, H - 193, contact_2)
+    c.setFont("Helvetica-Bold", 9.0)
+    c.drawCentredString(head_cx, H - 150, reg_text)
+    c.drawCentredString(head_cx, H - 163, addr_text)
+    c.drawCentredString(head_cx, H - 176, contact_1)
+    c.drawCentredString(head_cx, H - 189, contact_2)
 
     # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
-    c.setLineWidth(1.6)
-    c.line(LEFT, H - 204, RIGHT, H - 204)
+    c.setLineWidth(1.5)
+    c.line(LEFT, H - 202, RIGHT, H - 202)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 207, RIGHT, H - 207)
+    c.line(LEFT, H - 205, RIGHT, H - 205)
 
     # ---------------- reference / date ----------------
-    y = H - 225
+    y = H - 220
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
@@ -141,13 +144,13 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.drawRightString(RIGHT, y, f"Date: {_fmt_date(cert.get('completion_date'))}")
 
     # ---------------- title ----------------
-    y -= 34
+    y -= 30
     c.setFillColor(NAVY)
-    c.setFont("Helvetica-Bold", 11.5)
+    c.setFont("Helvetica-Bold", 12.0)
     c.drawCentredString(W / 2, y, "TO WHOM IT MAY CONCERNED")
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.8)
-    title_w = c.stringWidth("TO WHOM IT MAY CONCERNED", "Helvetica-Bold", 11.5)
+    title_w = c.stringWidth("TO WHOM IT MAY CONCERNED", "Helvetica-Bold", 12.0)
     c.line(W / 2 - title_w / 2, y - 3, W / 2 + title_w / 2, y - 3)
 
     # ---------------- statement ----------------
@@ -157,12 +160,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     course = cert.get("certificate_title") or cert.get("programme_name") or ""
 
     y -= 22
-    text = (
-        f"This is to certify that {name} bearing NIC No: {nic}, Registration No: {reg_no} has "
-        f"successfully completed {course} conducted by Nexus Language and Psychology Academy (Pvt) Ltd."
-    )
-    y = _paragraph(c, text, y, justify=True) - 8
-
     from app.services.certificates import format_batch_label
 
     batch_label = format_batch_label(
@@ -172,10 +169,14 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         cert.get("student_batch_end_year"),
         cert.get("student_batch_end_month"),
     )
-    if batch_label:
-        y = _paragraph(c, batch_label, y, font="Times-Bold", color=NAVY) - 4
+    period = f" {batch_label}" if batch_label else ""
+    text = (
+        f"This is to certify that {name} bearing NIC No: {nic}, Registration No: {reg_no} has "
+        f"successfully completed {course} conducted by Nexus Language and Psychology Academy (Pvt) Ltd{period}."
+    )
+    y = _paragraph(c, text, y, justify=True) - 8
 
-    y = _paragraph(c, "The course outline was as follows:", y, font="Times-Bold") - 2
+    y = _paragraph(c, "The course outline covered the following areas:", y, font="Times-Bold") - 2
 
     # ---------------- course outline ----------------
     for idx, module in enumerate(modules, start=1):
@@ -194,26 +195,21 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     y = _paragraph(c, f"This statement is issued at the request of {name}.", y, justify=True) - 10
 
-    # ---------------- signature block ----------------
+    # ---------------- signature block (blank space for a handwritten signature)
     sig_y = 112
-    if SIGNATURE.exists():
-        try:
-            img = ImageReader(str(SIGNATURE))
-            iw, ih = img.getSize()
-            sw = 120
-            c.drawImage(img, RIGHT - sw, sig_y + 8, width=sw, height=sw * ih / iw, mask="auto")
-        except Exception:
-            pass
-
+    sig_x0 = LEFT
+    sig_x1 = LEFT + 420
     c.setStrokeColor(INK)
     c.setLineWidth(0.7)
-    c.line(RIGHT - 150, sig_y, RIGHT, sig_y)
+    c.line(sig_x0, sig_y, sig_x1, sig_y)
     c.setFillColor(INK)
-    c.setFont("Times-Bold", 10)
-    c.drawCentredString(RIGHT - 75, sig_y - 14, "D.L.U.I. Dasanayaka")
-    c.setFont("Times-Roman", 9)
+    c.setFont("Times-Bold", 10.5)
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 14, "D.L.U.I. Dasanayaka")
+    c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
-    c.drawCentredString(RIGHT - 75, sig_y - 26, "Managing Director")
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 26, "Managing Director")
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 37, "Nexus Language and Psychology Academy")
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 48, "(Pvt) Ltd")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
@@ -223,11 +219,13 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         from app.services.certificates import generate_qr_image
 
         qr = generate_qr_image(verify_url)
-        c.drawImage(ImageReader(io.BytesIO(qr)), LEFT, 54, width=52, height=52)
+        qr_x = RIGHT - 52
+        c.drawImage(ImageReader(io.BytesIO(qr)), qr_x, 54, width=52, height=52)
         c.setFillColor(MUTED)
         c.setFont("Helvetica", 6.6)
-        c.drawString(LEFT, 45, "Scan to verify")
-        c.drawString(LEFT, 37, verify_url)
+        c.drawCentredString(qr_x + 26, 45, "Scan to verify")
+        c.setFont("Helvetica", 5.6)
+        c.drawRightString(RIGHT, 37, verify_url)
     except Exception:
         pass
 

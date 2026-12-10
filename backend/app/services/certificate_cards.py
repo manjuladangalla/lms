@@ -16,7 +16,18 @@ INK = HexColor("#111827")
 LABEL = HexColor("#6B7280")
 BORDER = HexColor("#4B5563")
 
-FIELD_ORDER = ["student_name", "student_number", "cert_no", "initial_name", "address", "phone"]
+FIELD_ORDER = [
+    "student_name",
+    "student_number",
+    "cert_no",
+    "initial_name",
+    "address",
+    "phone",
+    "batch",
+    "section",
+    "joined_date",
+    "certificate_name",
+]
 FIELD_LABELS = {
     "student_name": "Full Name",
     "student_number": "Student No",
@@ -24,6 +35,10 @@ FIELD_LABELS = {
     "initial_name": "Name with Initials",
     "address": "Address",
     "phone": "Telephone",
+    "batch": "Batch",
+    "section": "Section",
+    "joined_date": "Joined Date",
+    "certificate_name": "Certificate Name",
 }
 
 # Landscape A4, 2 × 2 cards per page
@@ -71,27 +86,41 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
     body_w = CARD_W - 32
     cursor = y + CARD_H - 18
 
-    for key in FIELD_ORDER:
-        if key not in fields:
-            continue
+    def draw_field(key: str, cx: float, cy: float, width: float, label_size: float, value_size: float) -> float:
         value = str(row.get(key) or "").strip()
         if not value:
-            continue
-
+            return cy
         c.setFillColor(LABEL)
-        c.setFont("Helvetica-Bold", 8.0)
-        c.drawString(body_x, cursor, FIELD_LABELS.get(key, key).upper())
-        cursor -= 12.0
-
-        size = 11.0 if key != "address" else 10.4
-        lines = _wrap(c, value, "Helvetica", size, body_w)
+        c.setFont("Helvetica-Bold", label_size)
+        c.drawString(cx, cy, FIELD_LABELS.get(key, key).upper())
+        cy -= label_size + 4.5
+        size = value_size - (0.4 if key == "address" else 0)
+        lines = _wrap(c, value, "Helvetica", size, width)
         max_lines = 3 if key == "address" else 2
         c.setFillColor(INK)
         c.setFont("Helvetica", size)
         for line in lines[:max_lines]:
-            c.drawString(body_x, cursor, line)
-            cursor -= size + 2
-        cursor -= 7
+            c.drawString(cx, cy, line)
+            cy -= size + 1.8
+        return cy - 4.0
+
+    # Full name across the top
+    if "student_name" in fields:
+        cursor = draw_field("student_name", body_x, cursor, body_w, 8.0, 11.0) - 3
+
+    remaining = [k for k in FIELD_ORDER if k != "student_name" and k in fields and str(row.get(k) or "").strip()]
+    if len(remaining) > 5:
+        split = (len(remaining) + 1) // 2
+        columns = [remaining[:split], remaining[split:]]
+        col_w = (body_w - 14) / 2
+        for ci, keys in enumerate(columns):
+            cx = body_x + ci * (col_w + 14)
+            cy = cursor
+            for key in keys:
+                cy = draw_field(key, cx, cy, col_w, 7.2, 9.8)
+    else:
+        for key in remaining:
+            cursor = draw_field(key, body_x, cursor, body_w, 8.0, 11.0)
 
 
 def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
@@ -127,6 +156,13 @@ def _docx_paragraph(text: str, *, size: int, bold: bool = False, color: str = "1
     return f"<w:p><w:pPr>{props}</w:pPr><w:r>{run_props}<w:t xml:space=\"preserve\">{escape(text)}</w:t></w:r></w:p>"
 
 
+def _docx_field(key: str, value: str, label_size: int, value_size: int, after: int) -> str:
+    return (
+        _docx_paragraph(FIELD_LABELS.get(key, key).upper(), size=label_size, bold=True, color="6B7280", after=10)
+        + _docx_paragraph(value, size=value_size, bold=False, color="111827", after=after)
+    )
+
+
 def _docx_cell(row: dict | None, fields: list[str]) -> str:
     borders = (
         '<w:tcBorders>'
@@ -146,14 +182,33 @@ def _docx_cell(row: dict | None, fields: list[str]) -> str:
         return f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr></w:tc>'
 
     parts = [f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr>']
-    for key in FIELD_ORDER:
-        if key not in fields:
-            continue
-        value = str(row.get(key) or "").strip()
-        if not value:
-            continue
-        parts.append(_docx_paragraph(FIELD_LABELS.get(key, key).upper(), size=16, bold=True, color="6B7280", after=10))
-        parts.append(_docx_paragraph(value, size=22, bold=False, color="111827", after=70))
+    if "student_name" in fields:
+        value = str(row.get("student_name") or "").strip()
+        if value:
+            parts.append(_docx_field("student_name", value, 16, 22, 40))
+
+    remaining = [k for k in FIELD_ORDER if k != "student_name" and k in fields and str(row.get(k) or "").strip()]
+    if len(remaining) > 5:
+        split = (len(remaining) + 1) // 2
+        left, right = remaining[:split], remaining[split:]
+        inner_w = (width - 120) // 2
+        border_none = (
+            '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/>'
+            '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
+            '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
+        )
+        left_xml = "".join(_docx_field(k, str(row.get(k) or "").strip(), 14, 20, 30) for k in left)
+        right_xml = "".join(_docx_field(k, str(row.get(k) or "").strip(), 14, 20, 30) for k in right)
+        parts.append(
+            '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
+            f"{border_none}</w:tblPr><w:tblGrid>"
+            f'<w:gridCol w:w="{inner_w}"/><w:gridCol w:w="{inner_w}"/></w:tblGrid>'
+            f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{left_xml}</w:tc>'
+            f'<w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{right_xml}</w:tc></w:tr></w:tbl>'
+        )
+    else:
+        for key in remaining:
+            parts.append(_docx_field(key, str(row.get(key) or "").strip(), 16, 22, 60))
     parts.append("</w:tc>")
     return "".join(parts)
 

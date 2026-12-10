@@ -177,7 +177,6 @@ export default function Verify() {
                     <thead className="text-xs uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-4 py-2 font-semibold">Module</th>
-                        <th className="px-4 py-2 font-semibold">Hours</th>
                         <th className="px-4 py-2 text-right font-semibold">Grade</th>
                       </tr>
                     </thead>
@@ -185,7 +184,6 @@ export default function Verify() {
                       {c.module_grades.map((m) => (
                         <tr key={m.module}>
                           <td className="px-4 py-2 font-medium">{m.module}</td>
-                          <td className="px-4 py-2 text-muted">{m.hours != null ? m.hours : "—"}</td>
                           <td className="px-4 py-2 text-right font-semibold">
                             {m.grade != null ? `${m.grade}%` : "—"}
                           </td>
