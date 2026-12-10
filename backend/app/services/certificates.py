@@ -192,7 +192,7 @@ def generate_certificate_print_pdf(
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_TEXT = HexColor("#A9D6F5")  # bright single footer colour for the navy ribbon
+FOOTER_TEXT = HexColor("#7FB6E0")  # medium blue footer colour for better contrast
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -443,8 +443,8 @@ def _generate_sample_pdf(
         c.setFont("Times-Roman", 9.4)
         c.drawCentredString(x, line_y - 27, role)
 
-    signature(470, "D.L.U.I. Dasanayaka", "Managing Director")
-    signature(700, "B.D.J.B. Amarathunge", "Director & Company Secretary")
+    signature(440, "D.L.U.I. Dasanayaka", "Managing Director")
+    signature(740, "B.D.J.B. Amarathunge", "Director & Company Secretary")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
