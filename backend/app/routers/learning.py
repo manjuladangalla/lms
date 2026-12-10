@@ -1210,6 +1210,23 @@ async def revoke_certificate(cert_id: str, user: dict = Depends(require_staff)):
     return MessageOut(message="Certificate revoked")
 
 
+@router.post("/certificates/{cert_id}/activate", response_model=dict)
+async def activate_certificate(cert_id: str, user: dict = Depends(require_staff)):
+    """Restore a revoked certificate to issued/active status."""
+    db = get_db()
+    doc = await db.certificates.find_one({"_id": cert_id})
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
+    if doc.get("programme_id"):
+        await _require_programme_owner(db, user, doc["programme_id"])
+    elif user.get("role") != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the admin can manage this certificate")
+    await db.certificates.update_one({"_id": cert_id}, {"$set": {"status": "issued"}})
+    doc["status"] = "issued"
+    await _refresh_verify_cache(db, doc)
+    return serialize(doc)
+
+
 @router.delete("/certificates/{cert_id}", response_model=MessageOut)
 async def delete_certificate(cert_id: str, user: dict = Depends(require_staff)):
     """Remove a certificate that was issued by mistake (admin or the course owner)."""

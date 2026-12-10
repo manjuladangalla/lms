@@ -248,6 +248,17 @@ function CertificatesList() {
     }
   };
 
+  const activate = async (id: string) => {
+    if (!confirm("Activate this certificate again?")) return;
+    try {
+      await api.post(`/certificates/${id}/activate`);
+      await load();
+      toast.success("Certificate activated");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Activate failed");
+    }
+  };
+
   const regenerate = async (id: string) => {
     try {
       await api.post(`/certificates/${id}/regenerate`, { mode: "all" });
@@ -574,6 +585,11 @@ function CertificatesList() {
                     {c.status === "issued" && (
                       <button className="btn-danger px-3 py-1.5 text-xs" onClick={() => revoke(c.id)}>
                         Revoke
+                      </button>
+                    )}
+                    {c.status === "revoked" && (
+                      <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => activate(c.id)}>
+                        Activate
                       </button>
                     )}
                   </div>

@@ -192,7 +192,7 @@ def generate_certificate_print_pdf(
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_TEXT = HexColor("#7FB6E0")  # medium blue footer colour for better contrast
+FOOTER_TEXT = HexColor("#01153B")  # dark blue footer text
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
