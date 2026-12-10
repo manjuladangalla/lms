@@ -2,11 +2,15 @@
 import io
 from datetime import date, datetime
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor
+from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LETTERHEAD = ASSETS / "letterhead.jpg"
@@ -93,6 +97,36 @@ def _paragraph(
     return y
 
 
+def _bold(value) -> str:
+    return f"<b>{escape(str(value or ''))}</b>"
+
+
+def _rich(
+    c: canvas.Canvas,
+    markup: str,
+    y: float,
+    *,
+    width: float = CONTENT_W,
+    x: float = LEFT,
+    size: float = 11.0,
+    leading: float = 14.5,
+    color=INK,
+    align=TA_LEFT,
+) -> float:
+    style = ParagraphStyle(
+        "transcript-body",
+        fontName="Times-Roman",
+        fontSize=size,
+        leading=leading,
+        textColor=color,
+        alignment=align,
+    )
+    paragraph = Paragraph(markup, style)
+    _, height = paragraph.wrap(width, 1000)
+    paragraph.drawOn(c, x, y - height)
+    return y - height
+
+
 def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) -> bytes:
     modules = modules or cert.get("module_grades") or []
     buf = io.BytesIO()
@@ -158,9 +192,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     nic = cert.get("student_nic") or "—"
     reg_no = cert.get("cert_no") or cert.get("student_number") or ""
     course = cert.get("certificate_title") or cert.get("programme_name") or ""
+    institute = "Nexus Language and Psychology Academy (Pvt) Ltd"
 
     y -= 22
-    from app.services.certificates import format_batch_label
+    from app.services.certificates import MONTH_NAMES, format_batch_label
 
     batch_label = format_batch_label(
         cert.get("student_batch_name"),
@@ -169,31 +204,87 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         cert.get("student_batch_end_year"),
         cert.get("student_batch_end_month"),
     )
-    period = f" {batch_label}" if batch_label else ""
-    text = (
-        f"This is to certify that {name} bearing NIC No: {nic}, Registration No: {reg_no} has "
-        f"successfully completed {course} conducted by Nexus Language and Psychology Academy (Pvt) Ltd{period}."
-    )
-    y = _paragraph(c, text, y, justify=True) - 8
+    start_year = cert.get("student_batch_start_year")
+    start_month = cert.get("student_batch_start_month")
+    end_year = cert.get("student_batch_end_year")
+    end_month = cert.get("student_batch_end_month")
+    period_range = ""
+    if start_year and start_month and end_year and end_month:
+        period_range = (
+            f"{MONTH_NAMES[int(start_month) - 1]} {int(start_year)} to "
+            f"{MONTH_NAMES[int(end_month) - 1]} {int(end_year)}"
+        )
 
-    y = _paragraph(c, "The course outline covered the following areas:", y, font="Times-Bold") - 2
+    course_text = course if "english" in course.lower() else f"{course} in English"
+    statement = (
+        f"This is to certify that {_bold(name)} bearing NIC No: {_bold(nic)}, "
+        f"Registration No: {_bold(reg_no)} has successfully completed the {_bold(course_text)} "
+        f"conducted by {_bold(institute)}"
+    )
+    if batch_label:
+        statement += f" {_bold(batch_label)}"
+    statement += "."
+    y = _rich(c, statement, y) - 8
+
+    y = _rich(c, "<b>The course outline covered the following areas:</b>", y, align=TA_LEFT) - 2
+
+    def lesson_markup(lesson) -> str:
+        text = str(lesson or "").strip()
+        if ":" in text:
+            head, rest = text.split(":", 1)
+            return f"•  {_bold(head + ':')}{escape(rest)}"
+        return f"•  {escape(text)}"
 
     # ---------------- course outline ----------------
     for idx, module in enumerate(modules, start=1):
         title = module.get("module") or ""
-        hours = module.get("hours")
-        suffix = ""
-        y = _paragraph(c, f"{idx}) {title}{suffix}", y, font="Times-Bold", color=NAVY, leading=13.8)
+        y = _rich(
+            c,
+            _bold(f"{idx}) {title}"),
+            y,
+            size=11.5,
+            color=NAVY,
+            align=TA_LEFT,
+        )
         y -= 2
 
         for lesson in module.get("lessons") or []:
-            y = _paragraph(c, f"•  {lesson}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13.8)
+            y = _rich(
+                c,
+                lesson_markup(lesson),
+                y,
+                x=LEFT + 16,
+                width=CONTENT_W - 16,
+                size=10.8,
+                leading=14.0,
+                align=TA_LEFT,
+            )
 
         for detail in module.get("details") or []:
-            y = _paragraph(c, f"•  {detail}", y, x=LEFT + 16, width=CONTENT_W - 16, leading=13.8)
+            y = _rich(
+                c,
+                lesson_markup(detail),
+                y,
+                x=LEFT + 16,
+                width=CONTENT_W - 16,
+                size=10.8,
+                leading=14.0,
+                align=TA_LEFT,
+            )
         y -= 6
 
-    y = _paragraph(c, f"This statement is issued at the request of {name}.", y, justify=True) - 10
+    total_hours = sum(float(m.get("hours") or 0) for m in modules)
+    if total_hours:
+        hours_text = f"{int(round(total_hours))} hour" + ("" if int(round(total_hours)) == 1 else "s")
+        period_text = f" (Period: {_bold(period_range)})" if period_range else ""
+        y = _rich(
+            c,
+            f"This programme consists of {_bold(hours_text)} of guided theory and practical sessions covering "
+            f"Speaking, Listening, Reading, and Writing skills{period_text}.",
+            y,
+        ) - 6
+
+    y = _rich(c, f"This statement is issued at the request of {_bold(name)}.", y) - 10
 
     # ---------------- signature block (blank space for a handwritten signature)
     sig_y = 104
