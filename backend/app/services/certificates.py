@@ -286,9 +286,9 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
 
     from reportlab.pdfbase import pdfmetrics
 
-    icon_size = 13.2
+    icon_size = 11.5
     gap = 8.0
-    size = 13.2
+    size = 11.5
     char_space = 0.45
     span = (x1 - x0) + 8.0
 
@@ -315,8 +315,8 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
                 + gap
             )
 
-    draw_line(entries1, 48.0)
-    draw_line(entries2, 32.0, font_size=11.5, icon_px=11.5)
+    draw_line(entries1, 44.0)
+    draw_line(entries2, 28.0, font_size=10.5, icon_px=10.5)
 
 
 def _generate_sample_pdf(
@@ -343,7 +343,7 @@ def _generate_sample_pdf(
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
     # Verification QR — on the right, below the batch dates
-    qx, qy = 890 * sx, h - 1419 * sy
+    qx, qy = 890 * sx, 2.2 * 28.3464567 + (140 - 159 / 2) * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -582,6 +582,12 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+
+
+
+
+
 
 
 
