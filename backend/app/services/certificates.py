@@ -17,6 +17,7 @@ PAGE_W, PAGE_H = landscape(letter)
 
 # Cleaned sample certificate artwork (A4 portrait), used for the downloadable PDF.
 SAMPLE_BG = Path(__file__).resolve().parent.parent / "assets" / "certificate-blank.jpg"
+SEAL = Path(__file__).resolve().parent.parent / "assets" / "certificate-seal.png"
 SAMPLE_PX_W, SAMPLE_PX_H = 1130, 1599
 
 DEFAULT_PRINT_TEMPLATE: dict = {
@@ -191,7 +192,7 @@ def generate_certificate_print_pdf(
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_TEXT = HexColor("#5B9BD5")  # single flat footer colour
+FOOTER_TEXT = HexColor("#8CC4EA")  # single flat footer colour (legible on the navy ribbon)
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -279,9 +280,9 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
 
     from reportlab.pdfbase import pdfmetrics
 
-    icon_size = 11.5
-    gap = 9.0
-    size = 11.5
+    icon_size = 12.4
+    gap = 8.5
+    size = 12.4
     icon_width = sum(
         pdfmetrics.stringWidth(ICON_GLYPHS[k][1], ICON_GLYPHS[k][0], icon_size)
         for k, _ in entries
@@ -290,7 +291,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     text_width = sum(c.stringWidth(text, FOOTER_FONT, size) for _, text in entries)
     fixed = icon_width + len(entries) * (3.2 + gap)
     # Keep the type large; condense horizontally only if the data is long
-    span = 478.0
+    span = 490.0
     scale = max(72.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
 
     y = 40.0
@@ -325,8 +326,8 @@ def _generate_sample_pdf(
     c = canvas.Canvas(buf, pagesize=A4)
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
-    # Verification QR — cover the sample QR with a white card + navy frame, then draw it
-    qx, qy = 118 * sx, h - 1400 * sy
+    # Verification QR — on the right, below the batch dates
+    qx, qy = 850 * sx, h - 1399 * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -342,26 +343,38 @@ def _generate_sample_pdf(
             height=qh - 2 * pad,
         )
 
-    # Certificate heading (drawn dynamically so it can be sized and placed)
+    # Institute header lines (drawn dynamically so the width stays balanced)
+    c.setFillColor(HexColor("#141414"))
+    lang_size = 30.0
+    while lang_size > 18 and c.stringWidth("LANGUAGE AND PSYCHOLOGY", "Times-Bold", lang_size) > w - 140:
+        lang_size -= 0.5
+    c.setFont("Times-Bold", lang_size)
+    c.drawCentredString(w / 2, h - 395 * sy, "LANGUAGE AND PSYCHOLOGY")
+    c.drawCentredString(w / 2, h - 452 * sy, "ACADEMY")
+
+    # Certificate heading
     c.setFillColor(HexColor("#B08A3E"))
     c.setFont("Times-Bold", 27)
-    c.drawCentredString(w / 2, h - 668 * sy, "CERTIFICATE OF COMPLETION")
+    c.drawCentredString(w / 2, h - 645 * sy, "CERTIFICATE OF COMPLETION")
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 12.5)
     c.drawCentredString(w / 2, h - 725 * sy, "This is to certify that")
 
-    # Student name on the certificate (full name or name with initials per student setting)
+    # Student name (moved up, with its own underline)
     name_size = 21.0
     while name_size > 12 and c.stringWidth(student_name, "Times-Bold", name_size) > w - 150:
         name_size -= 0.5
     c.setFillColor(HexColor("#141414"))
     c.setFont("Times-Bold", name_size)
-    c.drawCentredString(w / 2, h - 854 * sy, student_name)
+    c.drawCentredString(w / 2, h - 800 * sy, student_name)
+    c.setStrokeColor(HexColor("#B08A3E"))
+    c.setLineWidth(1.2)
+    c.line(w / 2 - 375 * sx, h - 816 * sy, w / 2 + 375 * sx, h - 816 * sy)
 
     # Completion wording
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 12.5)
-    c.drawCentredString(w / 2, h - 905 * sy, "has successfully completed the")
+    c.drawCentredString(w / 2, h - 880 * sy, "has successfully completed the")
 
     # Programme (navy, centred)
     prog_size = 15.0
@@ -369,7 +382,7 @@ def _generate_sample_pdf(
         prog_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-Bold", prog_size)
-    c.drawCentredString(w / 2, h - 955 * sy, programme_name)
+    c.drawCentredString(w / 2, h - 930 * sy, programme_name)
 
     # Skills line
     covering = "Covering the skills of reading, writing, listening, and speaking"
@@ -378,12 +391,12 @@ def _generate_sample_pdf(
         cover_size -= 0.5
     c.setFillColor(HexColor("#333333"))
     c.setFont("Times-Italic", cover_size)
-    c.drawCentredString(w / 2, h - 1018 * sy, covering)
+    c.drawCentredString(w / 2, h - 990 * sy, covering)
 
     # Conducted by + institute
     c.setFillColor(HexColor("#333333"))
     c.setFont("Times-Italic", 12.0)
-    c.drawCentredString(w / 2, h - 1063 * sy, "conducted by")
+    c.drawCentredString(w / 2, h - 1035 * sy, "conducted by")
 
     company = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PRIVATE) LIMITED"
     company_size = 13.0
@@ -391,7 +404,7 @@ def _generate_sample_pdf(
         company_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-BoldItalic", company_size)
-    c.drawCentredString(w / 2, h - 1094 * sy, company)
+    c.drawCentredString(w / 2, h - 1066 * sy, company)
 
     # Batch start → end, after the institute name
     if batch_label:
@@ -400,24 +413,38 @@ def _generate_sample_pdf(
             batch_size -= 0.25
         c.setFillColor(HexColor("#102642"))
         c.setFont("Times-Bold", batch_size)
-        c.drawCentredString(w / 2, h - 1130 * sy, batch_label)
+        c.drawCentredString(w / 2, h - 1102 * sy, batch_label)
 
-    # Signature places — both on the right side of the seal, stacked vertically
-    def signature(center_px: float, line_y_px: float, name: str, role: str) -> None:
+    # Red seal moved to the bottom-left (where the QR used to be)
+    if SEAL.exists():
+        seal_px = 230
+        c.drawImage(
+            ImageReader(str(SEAL)),
+            (200 - seal_px / 2) * sx,
+            h - (1320 + seal_px / 2) * sy,
+            width=seal_px * sx,
+            height=seal_px * sy,
+            mask="auto",
+        )
+
+    # Signatures side-by-side in the centre-bottom area
+    def signature(center_px: float, name: str, role: str) -> None:
         x = center_px * sx
-        line_y = h - line_y_px * sy
-        c.setStrokeColor(HexColor("#8C6A2A"))
-        c.setLineWidth(0.6)
-        c.line(x - 90 * sx, line_y, x + 90 * sx, line_y)
+        line_y = h - 1300 * sy
+        c.setStrokeColor(HexColor("#333333"))
+        c.setLineWidth(0.7)
+        c.setDash(1, 2.2)
+        c.line(x - 85 * sx, line_y, x + 85 * sx, line_y)
+        c.setDash()
         c.setFillColor(HexColor("#111111"))
-        c.setFont("Times-Bold", 8.4)
-        c.drawCentredString(x, line_y - 11, name)
+        c.setFont("Times-Bold", 9.6)
+        c.drawCentredString(x, line_y - 14, name)
         c.setFillColor(HexColor("#333333"))
-        c.setFont("Times-Roman", 7.6)
-        c.drawCentredString(x, line_y - 21, role)
+        c.setFont("Times-Roman", 8.4)
+        c.drawCentredString(x, line_y - 27, role)
 
-    signature(835, 1240, "D.L.U.I. Dasanayaka", "Managing Director")
-    signature(835, 1350, "B.D.J.B. Amarathunge", "Director & Company Secretary")
+    signature(470, "D.L.U.I. Dasanayaka", "Managing Director")
+    signature(700, "B.D.J.B. Amarathunge", "Director & Company Secretary")
 
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
