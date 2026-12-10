@@ -196,9 +196,9 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     y = _paragraph(c, f"This statement is issued at the request of {name}.", y, justify=True) - 10
 
     # ---------------- signature block (blank space for a handwritten signature)
-    sig_y = 112
+    sig_y = 104
     sig_x0 = LEFT
-    sig_x1 = LEFT + 420
+    sig_x1 = LEFT + 220
     c.setStrokeColor(INK)
     c.setLineWidth(0.7)
     c.line(sig_x0, sig_y, sig_x1, sig_y)
@@ -208,8 +208,8 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
     c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 26, "Managing Director")
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 37, "Nexus Language and Psychology Academy")
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 48, "(Pvt) Ltd")
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 38, "Nexus Language and Psychology Academy")
+    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 49, "(Pvt) Ltd")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
