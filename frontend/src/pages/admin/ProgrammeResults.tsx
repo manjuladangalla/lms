@@ -576,7 +576,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
                 </td>
                 <td className="px-4 py-3">
                   <div className={`font-semibold ${student.passed ? "text-success" : "text-danger"}`}>
-                    {student.final_grade}%
+                    {Math.trunc(student.final_grade)}%
                   </div>
                   <div className="text-xs text-muted">
                     {student.passed ? "Passed" : "Below"} {student.pass_percent}%

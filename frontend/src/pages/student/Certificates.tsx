@@ -41,7 +41,7 @@ export default function Certificates() {
                   <p className="mt-1 text-lg font-extrabold">{c.programme_name}</p>
                   <p className="mt-3 text-sm opacity-90">{c.student_name}</p>
                   {c.final_grade != null && (
-                    <p className="mt-1 text-sm opacity-90">Final grade: {c.final_grade}%</p>
+                    <p className="mt-1 text-sm opacity-90">Final grade: {Math.trunc(c.final_grade || 0)}%</p>
                   )}
                   <p className="mt-4 text-xs opacity-75">{c.cert_no}</p>
                 </div>

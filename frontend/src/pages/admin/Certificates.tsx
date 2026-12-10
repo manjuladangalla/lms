@@ -553,7 +553,7 @@ function CertificatesList() {
                   )}
                 </td>
                 <td className="px-4 py-3">{c.print_values?.programme_name || c.programme_name}</td>
-                <td className="px-4 py-3 font-semibold">{c.final_grade != null ? `${c.final_grade}%` : "—"}</td>
+                <td className="px-4 py-3 font-semibold">{c.final_grade != null ? `${Math.trunc(c.final_grade)}%` : "—"}</td>
                 <td className="px-4 py-3 text-muted">
                   {c.completion_date ? new Date(c.completion_date).toLocaleDateString() : "—"}
                 </td>

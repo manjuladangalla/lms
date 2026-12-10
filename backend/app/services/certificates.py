@@ -105,7 +105,7 @@ def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
     """Resolve displayed strings for print mode — per-cert `print_values` override defaults."""
     overrides = doc.get("print_values") or {}
     final_grade = doc.get("final_grade")
-    grade_str = f"{final_grade}%" if final_grade is not None else "—"
+    grade_str = f"{int(final_grade)}%" if final_grade is not None else "—"
     full_name = doc.get("student_name") or ""
     initial_name = (doc.get("student_initial_name") or "").strip()
     cert_name = initial_name if (doc.get("student_name_mode") or "full") == "initial" and initial_name else full_name

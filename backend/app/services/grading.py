@@ -176,10 +176,11 @@ async def compute_final_grade(db, user_id: str, programme_id: str) -> dict:
     if total_w <= 0:
         final = exam_percent or assignment_percent
     else:
-        final = round((assignment_percent * aw + exam_percent * ew) / total_w, 2)
+        final = (assignment_percent * aw + exam_percent * ew) / total_w
 
     return {
-        "final_grade": final,
+        # Show whole numbers everywhere (truncate, never round the decimals up).
+        "final_grade": int(final),
         "assignment_percent": assignment_percent,
         "exam_percent": exam_percent,
         "assignment_weight": aw,

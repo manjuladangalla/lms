@@ -175,7 +175,7 @@ export default function Verify() {
                     <Award className="h-4 w-4 text-primary" />
                     <div>
                       <p className="text-xs text-muted">Final Grade</p>
-                      <p className="font-semibold">{c.final_grade}%</p>
+                      <p className="font-semibold">{Math.trunc(c.final_grade)}%</p>
                     </div>
                   </div>
                 )}
