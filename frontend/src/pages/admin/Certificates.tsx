@@ -482,10 +482,10 @@ function CertificatesList() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input className="max-w-sm" placeholder="Search cert no, name, NIC, passport, address..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto">
+          <Input className="min-w-0 max-w-sm flex-1" placeholder="Search cert no, name, NIC, passport, address..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           <Select
-            className="w-52"
+            className="w-44 shrink-0"
             value={batchFilter}
             onChange={(e) => { setBatchFilter(e.target.value); setPage(1); }}
           >
@@ -498,7 +498,7 @@ function CertificatesList() {
             sections={sections}
             value={sectionFilters}
             onChange={(ids) => { setSectionFilters(ids); setPage(1); }}
-            className="w-52"
+            className="w-44 shrink-0"
           />
         </div>
         <Button onClick={openIssue}>Issue Certificate</Button>
