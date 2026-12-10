@@ -7,9 +7,10 @@ and becomes NLPA/2026/ENG/00220; subsequent students follow by entry time.
 
 from datetime import datetime, timezone
 
-MIGRATION_ID = "registration_renumber_2026_00220"
+MIGRATION_ID = "registration_renumber_2026_00220_v2"
 FIRST_NUMBER = 220
 PREFIX = "NLPA/2026/ENG/"
+ANCHOR_TAIL = 21
 
 
 def _number_tail(value) -> int | None:
@@ -27,19 +28,26 @@ async def renumber_students_and_clear_certificates(db) -> dict:
     if not students:
         return {"skipped": "no students"}
 
-    # Students with a number below 00220 are test records and must not change.
-    real_students = [
-        user for user in students if (_number_tail(user.get("student_number")) or 0) >= FIRST_NUMBER
-    ]
-    if not real_students:
-        return {"skipped": "no students with number >= 00220"}
+    # Find the first real student: the one currently numbered .../0021
+    anchor_index = None
+    for idx, user in enumerate(students):
+        if _number_tail(user.get("student_number")) == ANCHOR_TAIL:
+            anchor_index = idx
+            break
+    if anchor_index is None:
+        # Already renumbered? Start from .../00220 if present.
+        for idx, user in enumerate(students):
+            if _number_tail(user.get("student_number")) == FIRST_NUMBER:
+                anchor_index = idx
+                break
+    if anchor_index is None:
+        return {"skipped": "anchor student .../0021 not found"}
 
+    real_students = students[anchor_index:]
     sequence = FIRST_NUMBER
     renumbered = 0
-    real_ids: list[str] = []
     for user in real_students:
         number = f"{PREFIX}{sequence:05d}"
-        real_ids.append(user["_id"])
         if user.get("student_number") != number:
             await db.users.update_one(
                 {"_id": user["_id"]},
@@ -53,9 +61,9 @@ async def renumber_students_and_clear_certificates(db) -> dict:
             renumbered += 1
         sequence += 1
 
-    certificates = await db.certificates.delete_many({"user_id": {"$in": real_ids}})
+    certificates = await db.certificates.delete_many({})
     await db.enrolments.update_many(
-        {"user_id": {"$in": real_ids}, "certificate_id": {"$ne": None}},
+        {"certificate_id": {"$ne": None}},
         {"$unset": {"certificate_id": ""}},
     )
 
@@ -84,3 +92,4 @@ async def run_registration_renumber_once(db) -> dict | None:
         }
     )
     return result
+
