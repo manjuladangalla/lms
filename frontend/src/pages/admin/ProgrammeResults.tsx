@@ -248,9 +248,13 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
           ...(issueDate ? { completion_date: new Date(`${issueDate}T12:00:00`).toISOString() } : {}),
         },
       );
-      toast.success(
-        `Issued ${res.issued.length} certificate(s)${res.skipped.length ? ` · ${res.skipped.length} not eligible` : ""}`,
-      );
+      if (res.issued.length === 0 && res.skipped.length > 0) {
+        toast.error(`Not eligible: ${res.skipped[0].reason || "unknown reason"}`);
+      } else {
+        toast.success(
+          `Issued ${res.issued.length} certificate(s)${res.skipped.length ? ` · ${res.skipped.length} not eligible` : ""}`,
+        );
+      }
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Could not issue certificates");

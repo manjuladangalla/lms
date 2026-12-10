@@ -61,11 +61,14 @@ async def lifespan(app: FastAPI):
         numbered = await backfill_student_register_numbers(get_db())
         if numbered:
             print(f"[migrate] aligned {numbered} student number(s) with their certificate register number")
-        from app.services.progress import repair_overfull_progress
+        from app.services.progress import repair_overfull_progress, repair_progress_from_marks
 
         repaired = await repair_overfull_progress(get_db())
         if repaired:
             print(f"[migrate] recalculated {repaired} enrolment(s) with progress over 100%")
+        marked = await repair_progress_from_marks(get_db())
+        if marked:
+            print(f"[migrate] set progress from entered marks for {marked} enrolment(s)")
     except Exception as exc:
         print(f"[warn] certificate identity backfill skipped: {exc}")
     await ensure_bucket()

@@ -7,7 +7,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, require_staff
 from app.models.common import MessageOut, serialize, serialize_many
 from app.models.content import AssignmentGradeIn, AssignmentIn, AssignmentSubmitIn, AssignmentUpdateIn, RecordAssignmentResultIn
-from app.services.progress import has_programme_access, staff_can_view
+from app.services.progress import has_programme_access, recompute_progress_from_marks, staff_can_view
 
 router = APIRouter(tags=["assignments"])
 
@@ -239,6 +239,7 @@ async def record_assignment_result(aid: str, body: RecordAssignmentResultIn, sta
         doc["created_at"] = now
         await db.assignment_submissions.insert_one(doc)
 
+    await recompute_progress_from_marks(db, body.user_id, programme["_id"])
     await _maybe_auto_certificate(db, body.user_id, programme["_id"])
     return serialize(doc)
 

@@ -54,6 +54,7 @@ from app.services.progress import (
     is_locked,
     lesson_schedule,
     recompute_enrolment_progress,
+    recompute_progress_from_marks,
     staff_can_view,
 )
 
@@ -617,6 +618,7 @@ async def record_manual_result(pid: str, body: ManualResultIn, staff: dict = Dep
         },
         upsert=True,
     )
+    await recompute_progress_from_marks(db, body.user_id, programme["_id"])
     try:
         await try_auto_issue_certificate(db, body.user_id, programme["_id"])
     except Exception:  # noqa: BLE001 — never block the result on certificate generation
@@ -887,6 +889,9 @@ async def _eligibility(db, user_id: str, programme_id: str) -> tuple[bool, str, 
     enrolment = await db.enrolments.find_one({"user_id": user_id, "programme_id": programme_id})
     if not enrolment:
         return False, "Not enrolled", None
+    updated = await recompute_progress_from_marks(db, user_id, programme_id)
+    if updated:
+        enrolment = updated
     if enrolment.get("progress_percent", 0) < 100:
         return False, "Programme not completed", enrolment
     programme = await db.programmes.find_one({"_id": programme_id})
@@ -1740,6 +1745,7 @@ async def record_exam_result(exam_id: str, body: RecordExamResultIn, staff: dict
         await db.exam_attempts.insert_one(doc)
 
     if programme:
+        await recompute_progress_from_marks(db, body.user_id, programme["_id"])
         await try_auto_issue_certificate(db, body.user_id, programme["_id"])
         await _refresh_certificate_grades(db, body.user_id, programme["_id"])
     return serialize(doc)

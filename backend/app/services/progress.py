@@ -73,6 +73,69 @@ async def repair_overfull_progress(db) -> int:
     return fixed
 
 
+async def marks_progress(db, user_id: str, programme_id: str) -> int:
+    """Progress based on module marks: a module counts when its result is entered."""
+    subjects = await db.subjects.find({"programme_id": programme_id}, {"_id": 1}).to_list(500)
+    if not subjects:
+        return 0
+
+    assignments = await db.assignments.find(
+        {"programme_id": programme_id}, {"_id": 1, "subject_id": 1}
+    ).to_list(2000)
+    by_subject: dict[str, set[str]] = {}
+    for assignment in assignments:
+        sid = assignment.get("subject_id")
+        if sid:
+            by_subject.setdefault(sid, set()).add(assignment["_id"])
+
+    submissions = await db.assignment_submissions.find(
+        {"programme_id": programme_id, "user_id": user_id, "score": {"$ne": None}},
+        {"assignment_id": 1},
+    ).to_list(10000)
+    submitted = {s.get("assignment_id") for s in submissions}
+    manual = await db.manual_results.find(
+        {"programme_id": programme_id, "user_id": user_id}, {"subject_id": 1}
+    ).to_list(1000)
+    manual_subjects = {m.get("subject_id") for m in manual}
+
+    completed = 0
+    for subject in subjects:
+        sid = subject["_id"]
+        if sid in manual_subjects or (by_subject.get(sid, set()) & submitted):
+            completed += 1
+    return min(100, int(round(completed / len(subjects) * 100)))
+
+
+async def recompute_progress_from_marks(db, user_id: str, programme_id: str) -> dict | None:
+    """Raise enrolment progress to the module-mark percentage (never lowers it)."""
+    enrolment = await db.enrolments.find_one({"user_id": user_id, "programme_id": programme_id})
+    if not enrolment:
+        return None
+    marks_percent = await marks_progress(db, user_id, programme_id)
+    current = int(enrolment.get("progress_percent") or 0)
+    if marks_percent > current:
+        update = {"progress_percent": marks_percent, "updated_at": datetime.now(timezone.utc)}
+        if marks_percent >= 100:
+            update["completed_at"] = enrolment.get("completed_at") or datetime.now(timezone.utc)
+        await db.enrolments.update_one({"_id": enrolment["_id"]}, {"$set": update})
+        enrolment.update(update)
+    return enrolment
+
+
+async def repair_progress_from_marks(db) -> int:
+    """Backfill progress for students whose module/final-exam marks are already entered."""
+    fixed = 0
+    cursor = db.enrolments.find({"status": "active", "progress_percent": {"$lt": 100}})
+    for enrolment in await cursor.to_list(length=20000):
+        before = int(enrolment.get("progress_percent") or 0)
+        updated = await recompute_progress_from_marks(
+            db, enrolment["user_id"], enrolment["programme_id"]
+        )
+        if updated and int(updated.get("progress_percent") or 0) > before:
+            fixed += 1
+    return fixed
+
+
 async def active_membership(db, user_id: str) -> dict | None:
     now = datetime.now(timezone.utc)
     m = await db.memberships.find_one(
