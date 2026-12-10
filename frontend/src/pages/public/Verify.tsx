@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, FileText, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
-import { api, publicFileUrl, API_BASE } from "../../lib/api";
+import { BadgeCheck, Calendar, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
+import { api, publicFileUrl } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
 import { HeroDecor } from "../../components/HeroDecor";
@@ -216,15 +216,6 @@ export default function Verify() {
                   </div>
                 </div>
               )}
-
-              <a
-                href={`${API_BASE}/verify/transcript?cert_no=${encodeURIComponent(c.cert_no)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-primary w-full justify-center"
-              >
-                <FileText className="h-4 w-4" /> Download transcript (PDF)
-              </a>
             </div>
           )}
         </Card>

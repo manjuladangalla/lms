@@ -259,6 +259,26 @@ function CertificatesList() {
     }
   };
 
+  const downloadTranscript = async (c: Certificate) => {
+    try {
+      const res = await fetch(`${API_BASE}/certificates/${c.id}/transcript`, {
+        headers: tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {},
+      });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${c.cert_no.replace(/\//g, "-")}-transcript.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not download transcript");
+    }
+  };
+
   const regenerate = async (id: string) => {
     try {
       await api.post(`/certificates/${id}/regenerate`, { mode: "all" });
@@ -573,6 +593,9 @@ function CertificatesList() {
                         Print
                       </a>
                     )}
+                    <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => downloadTranscript(c)}>
+                      Transcript
+                    </button>
                     <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => openIssueDate(c)}>
                       Issue date
                     </button>

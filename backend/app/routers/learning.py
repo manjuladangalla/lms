@@ -2009,16 +2009,7 @@ async def verify_certificate_query(cert_no: str = Query(..., min_length=1)):
     return await _verify_lookup(get_db(), cert_no)
 
 
-@router.get("/verify/transcript")
-async def verify_transcript(cert_no: str = Query(..., min_length=1)):
-    """Transcript / course-completion letter (PDF) for a verified certificate."""
-    db = get_db()
-    doc = await db.certificates.find_one({"cert_no": (cert_no or "").strip().upper()})
-    if not doc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
-    if doc.get("status") == "revoked":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Certificate has been revoked")
-
+async def _transcript_bytes(db, doc: dict) -> bytes:
     modules = []
     if doc.get("programme_id"):
         subjects = (
@@ -2035,13 +2026,26 @@ async def verify_transcript(cert_no: str = Query(..., min_length=1)):
                     "lessons": [l.get("title") for l in lessons],
                 }
             )
+    return generate_transcript_pdf(cert=doc, modules=modules)
 
-    pdf = generate_transcript_pdf(cert=doc, modules=modules)
-    filename = f"{(doc.get('cert_no') or 'transcript').replace('/', '-')}.pdf"
+
+@router.get("/certificates/{cert_id}/transcript")
+async def certificate_transcript(cert_id: str, user: dict = Depends(require_staff)):
+    """Staff-only transcript download from the certificate page."""
+    db = get_db()
+    doc = await db.certificates.find_one({"_id": cert_id})
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
+    if doc.get("programme_id"):
+        await _require_programme_owner(db, user, doc["programme_id"])
+    elif user.get("role") != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the admin can manage this certificate")
+    pdf = await _transcript_bytes(db, doc)
+    filename = f"{(doc.get('cert_no') or 'transcript').replace('/', '-')}-transcript.pdf"
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
