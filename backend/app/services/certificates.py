@@ -249,16 +249,27 @@ def _icon(c: canvas.Canvas, kind: str, x: float, y: float, s: float = 8.0, colou
 
 
 def _footer_text(c: canvas.Canvas, x: float, y: float, text: str, size: float, scale: float) -> None:
-    """Footer text with a white outline so it stays readable on dark ribbons."""
-    obj = c.beginText(x, y)
-    obj.setHorizScale(scale)
-    obj.setFont(FOOTER_FONT, size)
-    obj.setTextRenderMode(2)
-    obj.setFillColor(FOOTER_TEXT)
-    obj.setStrokeColor(white)
-    obj.textOut(text)
-    c.setLineWidth(0.7)
-    c.drawText(obj)
+    """Footer text with a white outline outside a full-weight dark-blue fill."""
+    outline = c.beginText(x, y)
+    outline.setHorizScale(scale)
+    outline.setFont(FOOTER_FONT, size)
+    outline.setTextRenderMode(1)
+    outline.setStrokeColor(white)
+    outline.setCharSpace(0.45)
+    outline.textOut(text)
+    c.setLineWidth(0.9)
+    c.drawText(outline)
+
+    fill = c.beginText(x, y)
+    fill.setHorizScale(scale)
+    fill.setFont(FOOTER_FONT, size)
+    fill.setTextRenderMode(2)
+    fill.setFillColor(FOOTER_TEXT)
+    fill.setStrokeColor(FOOTER_TEXT)
+    fill.setCharSpace(0.45)
+    fill.textOut(text)
+    c.setLineWidth(0.6)
+    c.drawText(fill)
 
 
 def _footer_icon(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -> float:
@@ -266,14 +277,23 @@ def _footer_icon(c: canvas.Canvas, kind: str, x: float, y: float, size: float) -
     if not spec:
         return 0.0
     font, char = spec
-    obj = c.beginText(x, y)
-    obj.setFont(font, size)
-    obj.setTextRenderMode(2)
-    obj.setFillColor(FOOTER_TEXT)
-    obj.setStrokeColor(white)
-    obj.textOut(char)
-    c.setLineWidth(0.6)
-    c.drawText(obj)
+    outline = c.beginText(x, y)
+    outline.setFont(font, size)
+    outline.setTextRenderMode(1)
+    outline.setStrokeColor(white)
+    outline.textOut(char)
+    c.setLineWidth(0.9)
+    c.drawText(outline)
+
+    fill = c.beginText(x, y)
+    fill.setFont(font, size)
+    fill.setTextRenderMode(2)
+    fill.setFillColor(FOOTER_TEXT)
+    fill.setStrokeColor(FOOTER_TEXT)
+    fill.textOut(char)
+    c.setLineWidth(0.5)
+    c.drawText(fill)
+
     from reportlab.pdfbase import pdfmetrics
 
     return pdfmetrics.stringWidth(char, font, size)
@@ -306,7 +326,9 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
         if k in ICON_GLYPHS
     )
     text_width = sum(c.stringWidth(text, FOOTER_FONT, size) for _, text in entries)
-    fixed = icon_width + len(entries) * (3.2 + gap)
+    char_space = 0.45
+    extra_space = char_space * sum(max(0, len(t) - 1) for _, t in entries)
+    fixed = icon_width + len(entries) * (3.2 + gap) + extra_space
     # Keep the type large; condense horizontally only if the data is long
     span = 500.0
     scale = max(72.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
@@ -317,7 +339,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
         width = _footer_icon(c, kind, cursor, y, icon_size)
         cursor += width + 3.2
         _footer_text(c, cursor, y, text, size, scale)
-        cursor += c.stringWidth(text, FOOTER_FONT, size) * (scale / 100.0) + gap
+        cursor += c.stringWidth(text, FOOTER_FONT, size) * (scale / 100.0) + char_space * max(0, len(text) - 1) * (scale / 100.0) + gap
 
 
 def _generate_sample_pdf(
@@ -581,6 +603,8 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+
 
 
 
