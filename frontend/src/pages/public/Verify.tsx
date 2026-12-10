@@ -159,7 +159,6 @@ export default function Verify() {
                   <div>
                     <p className="text-xs text-muted">Course</p>
                     <p className="font-semibold">{c.certificate_title || c.programme_name}</p>
-                    {c.programme_type && <p className="text-xs capitalize text-muted">{c.programme_type}</p>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
