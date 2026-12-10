@@ -36,6 +36,7 @@ async def _ensure_indexes() -> None:
     await db.users.create_index("passport_number")
     await db.batches.create_index("name")
     await db.sections.create_index("name")
+    await db.locations.create_index([("type", 1), ("name", 1)])
     await db.programmes.create_index("slug", unique=True)
     await db.subjects.create_index("programme_id")
     await db.lessons.create_index("subject_id")

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, publicFileUrl } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import type { Batch, Paged, Section, User } from "../../lib/types";
+import type { Batch, Location, Paged, Section, User } from "../../lib/types";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table, Textarea } from "../../components/ui";
 
 const MONTHS = [
@@ -36,6 +36,9 @@ const empty = {
   address: "",
   batch_id: "",
   section_id: "",
+  city_id: "",
+  district_id: "",
+  country_id: "",
 };
 
 function monthOptions() {
@@ -93,6 +96,9 @@ export default function AdminStudents() {
     address: "",
     batch_id: "",
     section_id: "",
+    city_id: "",
+    district_id: "",
+    country_id: "",
     avatar_url: "",
     nic_image_url: "",
     passport_image_url: "",
@@ -105,6 +111,11 @@ export default function AdminStudents() {
   const [sections, setSections] = useState<Section[]>([]);
   const [newSection, setNewSection] = useState("");
   const [sectionBusy, setSectionBusy] = useState(false);
+  const [cities, setCities] = useState<Location[]>([]);
+  const [districts, setDistricts] = useState<Location[]>([]);
+  const [countries, setCountries] = useState<Location[]>([]);
+  const [newLocation, setNewLocation] = useState({ city: "", district: "", country: "" });
+  const [locationBusy, setLocationBusy] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -145,6 +156,50 @@ export default function AdminStudents() {
   useEffect(() => {
     loadSections();
   }, []);
+
+  const loadLocations = async (type: "city" | "district" | "country") => {
+    try {
+      const list = await api.get<Location[]>(`/locations?type=${type}`);
+      if (type === "city") setCities(list);
+      else if (type === "district") setDistricts(list);
+      else setCountries(list);
+    } catch {
+      // keep existing options
+    }
+  };
+
+  useEffect(() => {
+    loadLocations("city");
+    loadLocations("district");
+    loadLocations("country");
+  }, []);
+
+  const createLocation = async (
+    type: "city" | "district" | "country",
+    target: "create" | "edit",
+  ) => {
+    const name = newLocation[type].trim();
+    if (!name) {
+      toast.error(`Enter a ${type} name first`);
+      return;
+    }
+    setLocationBusy(type);
+    try {
+      const created = await api.post<Location>("/locations", { type, name });
+      await loadLocations(type);
+      if (target === "create") {
+        setForm((f) => ({ ...f, [`${type}_id`]: created.id }));
+      } else {
+        setEditForm((f) => ({ ...f, [`${type}_id`]: created.id }));
+      }
+      setNewLocation((n) => ({ ...n, [type]: "" }));
+      toast.success(`${type[0].toUpperCase() + type.slice(1)} created and selected`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : `Could not create ${type}`);
+    } finally {
+      setLocationBusy("");
+    }
+  };
 
   const createSection = async (target: "create" | "edit") => {
     const name = newSection.trim();
@@ -237,6 +292,9 @@ export default function AdminStudents() {
           address: form.address,
           batch_id: form.batch_id,
           section_id: form.section_id || undefined,
+          city_id: form.city_id || undefined,
+          district_id: form.district_id || undefined,
+          country_id: form.country_id || undefined,
           student_number: form.student_number.trim() || undefined,
         });
       }
@@ -297,6 +355,16 @@ export default function AdminStudents() {
       u.section_id ||
       sections.find((s) => s.name.toLowerCase() === (u.section || "").toLowerCase())?.id ||
       "";
+    const matchedCity =
+      u.city_id || cities.find((c) => c.name.toLowerCase() === (u.city || "").toLowerCase())?.id || "";
+    const matchedDistrict =
+      u.district_id ||
+      districts.find((d) => d.name.toLowerCase() === (u.district || "").toLowerCase())?.id ||
+      "";
+    const matchedCountry =
+      u.country_id ||
+      countries.find((c) => c.name.toLowerCase() === (u.country || "").toLowerCase())?.id ||
+      "";
     setEditForm({
       name: u.name || "",
       phone: u.phone || "",
@@ -309,6 +377,9 @@ export default function AdminStudents() {
       address: u.address || "",
       batch_id: matchedBatch,
       section_id: matchedSection,
+      city_id: matchedCity,
+      district_id: matchedDistrict,
+      country_id: matchedCountry,
       avatar_url: u.avatar_url || "",
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
@@ -317,6 +388,7 @@ export default function AdminStudents() {
     setEditUser(u);
     setNewBatch({ ...emptyBatch });
     setNewSection("");
+    setNewLocation({ city: "", district: "", country: "" });
   };
 
   type DocKind = "photo" | "nic" | "passport" | "driving";
@@ -354,11 +426,14 @@ export default function AdminStudents() {
     setBusy(true);
     setError("");
     try {
-      const { batch_id, section_id, joined_date, ...rest } = editForm;
+      const { batch_id, section_id, city_id, district_id, country_id, joined_date, ...rest } = editForm;
       const payload = {
         ...rest,
         ...(batch_id && batch_id !== "__new" ? { batch_id } : {}),
         ...(section_id && section_id !== "__new" ? { section_id } : {}),
+        ...(city_id && city_id !== "__new" ? { city_id } : {}),
+        ...(district_id && district_id !== "__new" ? { district_id } : {}),
+        ...(country_id && country_id !== "__new" ? { country_id } : {}),
         ...(editUser.role === "student" ? { joined_date: fromDateInput(joined_date) } : {}),
       };
       await api.patch(`/users/${editUser.id}`, payload);
@@ -490,6 +565,48 @@ export default function AdminStudents() {
     </div>
   );
 
+  const locationPicker = (
+    kind: "city" | "district" | "country",
+    label: string,
+    list: Location[],
+    value: string,
+    onChange: (next: string) => void,
+    target: "create" | "edit",
+  ) => (
+    <div className="space-y-2">
+      <Field label={label}>
+        <Select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Select {label.toLowerCase()}</option>
+          {list.map((loc) => (
+            <option key={loc.id} value={loc.id}>
+              {loc.name}
+            </option>
+          ))}
+          <option value="__new">+ Create new {kind}…</option>
+        </Select>
+      </Field>
+      {value === "__new" && (
+        <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
+          <Input
+            value={newLocation[kind]}
+            onChange={(e) => setNewLocation((n) => ({ ...n, [kind]: e.target.value }))}
+            placeholder={`New ${kind} name`}
+          />
+          <Button
+            type="button"
+            variant="soft"
+            loading={locationBusy === kind}
+            onClick={() => createLocation(kind, target)}
+          >
+            Create and select
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  const defaultCountryId = countries.find((c) => c.name.toLowerCase() === "sri lanka")?.id || "";
+
   const canCreate =
     Boolean(form.name && form.email) &&
     (form.role !== "student" ||
@@ -507,7 +624,7 @@ export default function AdminStudents() {
           <h1 className="text-2xl font-extrabold">Users</h1>
           <p className="text-sm text-muted">Students, parents, lecturers, counsellors and administrators.</p>
         </div>
-        <Button onClick={() => { setNewBatch({ ...emptyBatch }); setForm({ ...empty, joined_date: toDateInput(new Date().toISOString()) }); setOpen(true); }}>Add User</Button>
+        <Button onClick={() => { setNewBatch({ ...emptyBatch }); setNewSection(""); setNewLocation({ city: "", district: "", country: "" }); setForm({ ...empty, joined_date: toDateInput(new Date().toISOString()), country_id: defaultCountryId }); setOpen(true); }}>Add User</Button>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -644,6 +761,32 @@ export default function AdminStudents() {
                     placeholder="House no, street, city"
                   />
                 </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {locationPicker(
+                    "city",
+                    "City",
+                    cities,
+                    editForm.city_id,
+                    (next) => setEditForm({ ...editForm, city_id: next }),
+                    "edit",
+                  )}
+                  {locationPicker(
+                    "district",
+                    "District",
+                    districts,
+                    editForm.district_id,
+                    (next) => setEditForm({ ...editForm, district_id: next }),
+                    "edit",
+                  )}
+                </div>
+                {locationPicker(
+                  "country",
+                  "Country",
+                  countries,
+                  editForm.country_id,
+                  (next) => setEditForm({ ...editForm, country_id: next }),
+                  "edit",
+                )}
                 {batchPicker(
                   editForm.batch_id,
                   (next) => setEditForm({ ...editForm, batch_id: next }),
@@ -807,6 +950,32 @@ export default function AdminStudents() {
                     placeholder="House no, street, city"
                   />
                 </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {locationPicker(
+                    "city",
+                    "City",
+                    cities,
+                    form.city_id,
+                    (next) => setForm({ ...form, city_id: next }),
+                    "create",
+                  )}
+                  {locationPicker(
+                    "district",
+                    "District",
+                    districts,
+                    form.district_id,
+                    (next) => setForm({ ...form, district_id: next }),
+                    "create",
+                  )}
+                </div>
+                {locationPicker(
+                  "country",
+                  "Country",
+                  countries,
+                  form.country_id,
+                  (next) => setForm({ ...form, country_id: next }),
+                  "create",
+                )}
                 {batchPicker(form.batch_id, (next) => setForm({ ...form, batch_id: next }), "create")}
                 {sectionPicker(form.section_id, (next) => setForm({ ...form, section_id: next }), "create")}
                 <Field label="Student number" hint="Leave blank to auto-generate (e.g. STU-00001). You can override it here.">

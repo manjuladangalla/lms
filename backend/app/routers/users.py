@@ -8,6 +8,7 @@ from app.core.deps import require_admin, require_staff
 from app.core.security import hash_password
 from app.models.auth import UserAdminUpdate, UserOut, clean_identity
 from app.models.common import MessageOut, Page, serialize, serialize_many
+from app.routers.locations import ensure_default_country
 from app.services.student_numbers import next_student_number
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -88,6 +89,9 @@ async def list_users(
             {"address": {"$regex": q, "$options": "i"}},
             {"batch_name": {"$regex": q, "$options": "i"}},
             {"section": {"$regex": q, "$options": "i"}},
+            {"city": {"$regex": q, "$options": "i"}},
+            {"district": {"$regex": q, "$options": "i"}},
+            {"country": {"$regex": q, "$options": "i"}},
             {"initial_name": {"$regex": q, "$options": "i"}},
         ]
     if role:
@@ -128,6 +132,32 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         if not section_doc:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Section not found")
         section = section_doc.get("name")
+    city = (body.get("city") or "").strip() or None
+    district = (body.get("district") or "").strip() or None
+    country = (body.get("country") or "").strip() or None
+    city_id = (body.get("city_id") or "").strip() or None
+    district_id = (body.get("district_id") or "").strip() or None
+    country_id = (body.get("country_id") or "").strip() or None
+    for id_value, type_, setter in (
+        (city_id, "city", "city"),
+        (district_id, "district", "district"),
+        (country_id, "country", "country"),
+    ):
+        if not id_value:
+            continue
+        loc = await db.locations.find_one({"_id": id_value})
+        if not loc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{type_.title()} not found")
+        if type_ == "city":
+            city = loc.get("name")
+        elif type_ == "district":
+            district = loc.get("name")
+        else:
+            country = loc.get("name")
+    if is_student and not country and not country_id:
+        default_country = await ensure_default_country(db)
+        country = default_country.get("name")
+        country_id = default_country["_id"]
     certificate_name_mode = body.get("certificate_name_mode") or "full"
     if certificate_name_mode not in ("full", "initial"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "certificate_name_mode must be full or initial")
@@ -187,6 +217,12 @@ async def create_user(body: dict, _: dict = Depends(require_admin)):
         "batch_end_month": batch["batch_end_month"] if is_student else None,
         "section_id": section_id if is_student else None,
         "section": section if is_student else None,
+        "city": city if is_student else None,
+        "city_id": city_id if is_student else None,
+        "district": district if is_student else None,
+        "district_id": district_id if is_student else None,
+        "country": country if is_student else None,
+        "country_id": country_id if is_student else None,
         "nic_number": clean_identity(body.get("nic_number")),
         "passport_number": clean_identity(body.get("passport_number")),
         "joined_date": _as_dt(body.get("joined_date")) or datetime.now(timezone.utc),
@@ -258,6 +294,25 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
             data["section"] = section_doc.get("name")
         else:
             data["section"] = None
+    for name_key in ("city", "district", "country"):
+        if name_key in data:
+            data[name_key] = (data[name_key] or "").strip() or None
+    for id_key, name_key, type_ in (
+        ("city_id", "city", "City"),
+        ("district_id", "district", "District"),
+        ("country_id", "country", "Country"),
+    ):
+        if id_key not in data:
+            continue
+        loc_id = (data.get(id_key) or "").strip() or None
+        data[id_key] = loc_id
+        if loc_id:
+            loc = await db.locations.find_one({"_id": loc_id})
+            if not loc:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, f"{type_} not found")
+            data[name_key] = loc.get("name")
+        else:
+            data[name_key] = None
     if data:
         data["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user_id}, {"$set": data})

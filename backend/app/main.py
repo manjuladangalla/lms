@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.database import close_db, connect_db, get_db
 from app.core.redis import close_redis, connect_redis
 from app.events import router as events_router, start_events, stop_events
-from app.routers import assignments, attendance, auth, batches, commerce, content, counselling, dashboard, learning, live, notes, parents, sections, site, system, upload, users
+from app.routers import assignments, attendance, auth, batches, commerce, content, counselling, dashboard, learning, live, locations, notes, parents, sections, site, system, upload, users
 from app.services.storage import ensure_bucket
 
 
@@ -102,6 +102,7 @@ app.include_router(auth.router, prefix=api)
 app.include_router(users.router, prefix=api)
 app.include_router(batches.router, prefix=api)
 app.include_router(sections.router, prefix=api)
+app.include_router(locations.router, prefix=api)
 app.include_router(site.router, prefix=api)
 app.include_router(system.router, prefix=api)
 app.include_router(upload.router, prefix=api)

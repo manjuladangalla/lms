@@ -68,6 +68,12 @@ class UserOut(BaseModel):
     batch_end_month: int | None = None
     section: str | None = None
     section_id: str | None = None
+    city: str | None = None
+    city_id: str | None = None
+    district: str | None = None
+    district_id: str | None = None
+    country: str | None = None
+    country_id: str | None = None
     # Uploaded photos of the identity documents
     nic_image_url: str | None = None
     passport_image_url: str | None = None
@@ -99,6 +105,12 @@ class UserAdminUpdate(BaseModel):
     batch_end_month: int | None = Field(default=None, ge=1, le=12)
     section: str | None = Field(default=None, max_length=64)
     section_id: str | None = Field(default=None, max_length=64)
+    city: str | None = Field(default=None, max_length=120)
+    city_id: str | None = Field(default=None, max_length=64)
+    district: str | None = Field(default=None, max_length=120)
+    district_id: str | None = Field(default=None, max_length=64)
+    country: str | None = Field(default=None, max_length=120)
+    country_id: str | None = Field(default=None, max_length=64)
     joined_date: datetime | None = None
     # Photos of the identity documents (uploaded via /upload)
     avatar_url: str | None = Field(default=None, max_length=2000)

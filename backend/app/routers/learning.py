@@ -868,6 +868,11 @@ def _user_batch_label(user: dict) -> str:
     )
 
 
+def _full_address(user: dict) -> str:
+    parts = [user.get("address"), user.get("city"), user.get("district"), user.get("country")]
+    return ", ".join(str(p).strip() for p in parts if p and str(p).strip())
+
+
 async def _refresh_verify_cache(db, doc: dict) -> None:
     payload = serialize(doc)
     payload.pop("qr_token", None)
@@ -968,6 +973,10 @@ async def _issue_certificate_for(
         "student_number": student.get("student_number"),
         "student_nic": student.get("nic_number"),
         "student_passport": student.get("passport_number"),
+        "student_address": student.get("address"),
+        "student_city": student.get("city"),
+        "student_district": student.get("district"),
+        "student_country": student.get("country"),
         "programme_name": programme["title"],
         "certificate_title": certificate_title,
         "module_grades": module_grades,
@@ -1364,6 +1373,10 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                     "student_batch_start_month": owner.get("batch_start_month"),
                     "student_batch_end_year": owner.get("batch_end_year"),
                     "student_batch_end_month": owner.get("batch_end_month"),
+                    "student_address": owner.get("address"),
+                    "student_city": owner.get("city"),
+                    "student_district": owner.get("district"),
+                    "student_country": owner.get("country"),
                 }
                 for key, value in batch_update.items():
                     if value != doc.get(key):
@@ -1553,7 +1566,7 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
                 "cert_no": doc.get("cert_no"),
                 "student_name": doc.get("student_name") or owner.get("name"),
                 "initial_name": owner.get("initial_name") or doc.get("student_initial_name"),
-                "address": owner.get("address"),
+                "address": _full_address(owner),
                 "phone": owner.get("phone"),
                 "batch": _certificate_batch_label(doc),
                 "section": owner.get("section"),
@@ -1607,7 +1620,7 @@ async def programme_students_report(
                 "student_number": user.get("student_number") or cert.get("student_number"),
                 "cert_no": cert.get("cert_no"),
                 "initial_name": user.get("initial_name"),
-                "address": user.get("address"),
+                "address": _full_address(user),
                 "phone": user.get("phone"),
                 "batch": _user_batch_label(user),
                 "section": user.get("section"),
@@ -1647,8 +1660,13 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
     else:
         cert = serialize(doc)
         cert.pop("qr_token", None)
-        if not cert.get("student_number") or "student_initial_name" not in cert:
-            # Older certificates were issued before student numbers / initials existed
+        if (
+            not cert.get("student_number")
+            or "student_initial_name" not in cert
+            or "student_city" not in cert
+            or "student_district" not in cert
+        ):
+            # Older certificates were issued before student numbers / initials / address parts existed
             owner = await db.users.find_one({"_id": doc.get("user_id")})
             if owner:
                 backfill: dict = {}
@@ -1659,6 +1677,10 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
                     initial = (owner.get("initial_name") or "").strip() or None
                     cert["student_initial_name"] = initial
                     backfill["student_initial_name"] = initial
+                if "student_city" not in cert or "student_district" not in cert:
+                    for key in ("address", "city", "district", "country"):
+                        cert[f"student_{key}"] = owner.get(key)
+                        backfill[f"student_{key}"] = owner.get(key)
                 if backfill:
                     await db.certificates.update_one({"_id": doc["_id"]}, {"$set": backfill})
         result = VerifyOut(valid=True, certificate=cert, message="Certificate is valid")

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, FileText, IdCard, ShieldAlert, ShieldCheck, User, Award } from "lucide-react";
+import { BadgeCheck, Calendar, FileText, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
 import { api, publicFileUrl, API_BASE } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
@@ -119,6 +119,20 @@ export default function Verify() {
                     <div>
                       <p className="text-xs text-muted">Name with Initials</p>
                       <p className="font-semibold">{c.student_initial_name}</p>
+                    </div>
+                  </div>
+                )}
+                {(c.student_city || c.student_district || c.student_country) && (
+                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-xs text-muted">City / District</p>
+                      <p className="font-semibold">
+                        {[c.student_city, c.student_district].filter(Boolean).join(" / ") || "—"}
+                      </p>
+                      {c.student_country && (
+                        <p className="text-xs text-muted">{c.student_country}</p>
+                      )}
                     </div>
                   </div>
                 )}

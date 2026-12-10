@@ -28,6 +28,12 @@ export interface User {
   batch_end_month?: number | null;
   section?: string | null;
   section_id?: string | null;
+  city?: string | null;
+  city_id?: string | null;
+  district?: string | null;
+  district_id?: string | null;
+  country?: string | null;
+  country_id?: string | null;
   nic_image_url?: string | null;
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;
@@ -47,6 +53,13 @@ export interface Batch {
 
 export interface Section {
   id: string;
+  name: string;
+  student_count?: number;
+}
+
+export interface Location {
+  id: string;
+  type: "country" | "district" | "city";
   name: string;
   student_count?: number;
 }
@@ -656,6 +669,10 @@ export interface Certificate {
   student_number?: string | null;
   student_nic?: string | null;
   student_passport?: string | null;
+  student_address?: string | null;
+  student_city?: string | null;
+  student_district?: string | null;
+  student_country?: string | null;
   certificate_title?: string | null;
   programme_name: string;
   programme_type?: string;
