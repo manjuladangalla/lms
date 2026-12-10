@@ -70,35 +70,40 @@ async def backfill_certificate_titles(db) -> int:
 
 
 async def backfill_student_register_numbers(db) -> int:
-    """Align each student's number with their certificate register number (NLPA/...).
+    """Make each certificate's student number the same as its certificate number.
 
-    Only replaces auto-generated STU- numbers, so a number already set by hand or by
-    an earlier certificate is left untouched.
+    Also points the student's profile at their latest certificate number.
+    Runs idempotently on every startup.
     """
     certs = (
         await db.certificates.find(
-            {"user_id": {"$exists": True}, "cert_no": {"$regex": "^NLPA/"}},
-            {"user_id": 1, "cert_no": 1, "issued_at": 1},
+            {"user_id": {"$exists": True}, "cert_no": {"$exists": True}},
+            {"user_id": 1, "cert_no": 1, "issued_at": 1, "student_number": 1},
         )
         .sort("issued_at", 1)
-        .to_list(length=10000)
+        .to_list(length=50000)
     )
     if not certs:
         return 0
 
     updated = 0
-    seen: set[str] = set()
+    latest_by_user: dict[str, str] = {}
     for cert in certs:
+        cert_no = (cert.get("cert_no") or "").strip()
+        if not cert_no:
+            continue
         uid = cert.get("user_id")
-        if not uid or uid in seen:
-            continue
-        seen.add(uid)
-        user = await db.users.find_one({"_id": uid}, {"student_number": 1})
-        if not user:
-            continue
-        number = (user.get("student_number") or "").strip()
-        if not number or number.upper().startswith("STU-"):
-            await db.users.update_one({"_id": uid}, {"$set": {"student_number": cert["cert_no"]}})
+        if uid:
+            latest_by_user[uid] = cert_no
+        if cert.get("student_number") != cert_no:
+            await db.certificates.update_one(
+                {"_id": cert["_id"]}, {"$set": {"student_number": cert_no}}
+            )
             updated += 1
-        await db.certificates.update_many({"user_id": uid}, {"$set": {"student_number": cert["cert_no"]}})
+
+    for uid, number in latest_by_user.items():
+        user = await db.users.find_one({"_id": uid}, {"student_number": 1})
+        if user and user.get("student_number") != number:
+            await db.users.update_one({"_id": uid}, {"$set": {"student_number": number}})
+            updated += 1
     return updated

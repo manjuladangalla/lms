@@ -943,13 +943,11 @@ async def _issue_certificate_for(
     seq = await db.certificates.count_documents({}) + 1
     cert_no = f"NLPA/{datetime.now().year}/ENG/{seq:04d}"
 
-    # The register number becomes the student's number (keeps one identifier everywhere).
-    current_number = (student.get("student_number") or "").strip()
-    if not current_number or current_number.upper().startswith("STU-"):
-        await db.users.update_one(
-            {"_id": user_id}, {"$set": {"student_number": cert_no, "updated_at": _now()}}
-        )
-        student["student_number"] = cert_no
+    # The register number is always the student's number (one identifier everywhere).
+    await db.users.update_one(
+        {"_id": user_id}, {"$set": {"student_number": cert_no, "updated_at": _now()}}
+    )
+    student["student_number"] = cert_no
 
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
@@ -975,7 +973,7 @@ async def _issue_certificate_for(
         "student_batch_start_month": student.get("batch_start_month"),
         "student_batch_end_year": student.get("batch_end_year"),
         "student_batch_end_month": student.get("batch_end_month"),
-        "student_number": student.get("student_number"),
+        "student_number": cert_no,
         "student_nic": student.get("nic_number"),
         "student_passport": student.get("passport_number"),
         "student_address": student.get("address"),
@@ -1567,7 +1565,7 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
         owner = await db.users.find_one({"_id": doc.get("user_id")}) or {}
         rows.append(
             {
-                "student_number": owner.get("student_number") or doc.get("student_number"),
+                "student_number": doc.get("student_number") or owner.get("student_number"),
                 "cert_no": doc.get("cert_no"),
                 "student_name": doc.get("student_name") or owner.get("name"),
                 "initial_name": owner.get("initial_name") or doc.get("student_initial_name"),
@@ -1676,8 +1674,8 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
             if owner:
                 backfill: dict = {}
                 if not cert.get("student_number"):
-                    cert["student_number"] = owner.get("student_number")
-                    backfill["student_number"] = owner.get("student_number")
+                    cert["student_number"] = doc.get("cert_no")
+                    backfill["student_number"] = doc.get("cert_no")
                 if "student_initial_name" not in cert:
                     initial = (owner.get("initial_name") or "").strip() or None
                     cert["student_initial_name"] = initial
