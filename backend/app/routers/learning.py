@@ -45,7 +45,7 @@ from app.services.certificates import (
     issue_certificate_assets,
     merge_template,
 )
-from app.services.certificate_cards import generate_certificate_cards
+from app.services.certificate_cards import generate_certificate_cards, generate_certificate_cards_docx
 from app.services.grading import compute_final_grade, compute_module_grades, compute_totals, grade_question, needs_manual_grade
 from app.services.transcripts import generate_transcript_pdf
 from app.services.progress import (
@@ -842,6 +842,11 @@ def _certificate_duration_hours(doc: dict) -> int | None:
     return int(round(hours)) if hours > 0 else None
 
 
+def _registration_sort_key(row: dict):
+    reg = str(row.get("student_number") or "").strip()
+    return (0, reg) if reg else (1, "")
+
+
 async def _refresh_verify_cache(db, doc: dict) -> None:
     payload = serialize(doc)
     payload.pop("qr_token", None)
@@ -1048,6 +1053,7 @@ async def admin_list_certificates(
     q: str | None = None,
     batch_id: str | None = Query(None),
     section_id: str | None = Query(None),
+    section_ids: list[str] | None = Query(None),
 ):
     db = get_db()
     query: dict = {}
@@ -1055,12 +1061,16 @@ async def admin_list_certificates(
         # Lecturers only see certificates from their own courses
         progs = await db.programmes.find({"$or": [{"created_by": None}, {"created_by": user["_id"]}]}).to_list(500)
         query["programme_id"] = {"$in": [p["_id"] for p in progs]}
-    if batch_id or section_id:
+    section_filter = [s for s in (section_ids or []) if s]
+    if section_id:
+        section_filter.append(section_id)
+    section_filter = list(dict.fromkeys(section_filter))
+    if batch_id or section_filter:
         user_query: dict = {"role": "student"}
         if batch_id:
             user_query["batch_id"] = batch_id
-        if section_id:
-            user_query["section_id"] = section_id
+        if section_filter:
+            user_query["section_id"] = {"$in": section_filter}
         matching = await db.users.find(user_query).to_list(5000)
         query["user_id"] = {"$in": [u["_id"] for u in matching]}
     if q:
@@ -1089,7 +1099,7 @@ async def admin_list_certificates(
             {"user_id": {"$in": [u["_id"] for u in matching_users]}},
         ]
     total = await db.certificates.count_documents(query)
-    cursor = db.certificates.find(query).sort("issued_at", -1).skip((page - 1) * size).limit(size)
+    cursor = db.certificates.find(query).sort("cert_no", 1).skip((page - 1) * size).limit(size)
     return Page[dict](items=serialize_many(await cursor.to_list(length=size)), total=total, page=page, size=size)
 
 
@@ -1509,6 +1519,14 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
                 "phone": owner.get("phone"),
             }
         )
+    rows.sort(key=_registration_sort_key)
+    if body.format == "docx":
+        document = generate_certificate_cards_docx(rows, body.fields)
+        return Response(
+            content=document,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": 'attachment; filename="selected-certificates-report.docx"'},
+        )
     pdf = generate_certificate_cards(rows, body.fields)
     return Response(
         content=pdf,
@@ -1550,6 +1568,14 @@ async def programme_students_report(
                 "address": user.get("address"),
                 "phone": user.get("phone"),
             }
+        )
+    rows.sort(key=_registration_sort_key)
+    if body.format == "docx":
+        document = generate_certificate_cards_docx(rows, body.fields)
+        return Response(
+            content=document,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": 'attachment; filename="programme-report.docx"'},
         )
     pdf = generate_certificate_cards(rows, body.fields)
     return Response(
@@ -1682,6 +1708,7 @@ async def programme_marks(
     pid: str,
     batch_id: str | None = Query(None),
     section_id: str | None = Query(None),
+    section_ids: list[str] | None = Query(None),
     staff: dict = Depends(require_staff),
 ):
     """Marks sheet: per-module assignment scores, final exam, computed result, certificate."""
@@ -1703,13 +1730,17 @@ async def programme_marks(
 
     enrols = await db.enrolments.find({"programme_id": pid, "status": "active"}).to_list(2000)
     uids = list({e["user_id"] for e in enrols if e.get("user_id")})
+    section_filter = [s for s in (section_ids or []) if s]
+    if section_id:
+        section_filter.append(section_id)
+    section_filter = list(dict.fromkeys(section_filter))
     users_query: dict = {"_id": {"$in": uids}}
     if batch_id:
         users_query["batch_id"] = batch_id
-    if section_id:
-        users_query["section_id"] = section_id
+    if section_filter:
+        users_query["section_id"] = {"$in": section_filter}
     users = await db.users.find(users_query).to_list(len(uids)) if uids else []
-    if batch_id or section_id:
+    if batch_id or section_filter:
         uids = [u["_id"] for u in users]
     users_by_id = {u["_id"]: u for u in users}
 
@@ -1786,7 +1817,11 @@ async def programme_marks(
                 ),
             }
         )
-    students.sort(key=lambda s: (s["name"] or "").lower())
+    def _registration_key(s: dict):
+        reg = str(s.get("student_number") or "")
+        return (0, reg) if reg else (1, "")
+
+    students.sort(key=_registration_key)
 
     return {
         "programme": {"id": programme["_id"], "title": programme.get("title"), "slug": programme.get("slug")},

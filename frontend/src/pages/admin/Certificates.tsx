@@ -3,6 +3,7 @@ import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/ap
 import type { Batch, CertField, CertificateTemplate, Paged, Certificate, Section } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table } from "../../components/ui";
+import SectionMultiSelect from "../../components/SectionMultiSelect";
 import { toast } from "../../lib/toast";
 import { UserPicker, type PickerUser } from "../../components/UserPicker";
 
@@ -96,7 +97,7 @@ function CertificatesList() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [batchFilter, setBatchFilter] = useState("");
-  const [sectionFilter, setSectionFilter] = useState("");
+  const [sectionFilters, setSectionFilters] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<PickerUser | null>(null);
@@ -129,6 +130,7 @@ function CertificatesList() {
     address: true,
     phone: true,
   });
+  const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
 
   const load = async () => {
     setLoading(true);
@@ -136,7 +138,7 @@ function CertificatesList() {
       const params = new URLSearchParams({ page: String(page), size: "15" });
       if (q) params.set("q", q);
       if (batchFilter) params.set("batch_id", batchFilter);
-      if (sectionFilter) params.set("section_id", sectionFilter);
+      sectionFilters.forEach((id) => params.append("section_ids", id));
       setData(await api.get<Paged<Certificate>>(`/certificates?${params.toString()}`));
     } finally {
       setLoading(false);
@@ -145,7 +147,7 @@ function CertificatesList() {
 
   useEffect(() => {
     load();
-  }, [q, page, batchFilter, sectionFilter]);
+  }, [q, page, batchFilter, sectionFilters]);
 
   useEffect(() => {
     api.get<Batch[]>("/batches").then(setBatches).catch(() => setBatches([]));
@@ -450,8 +452,8 @@ function CertificatesList() {
     try {
       await postDownload(
         "/certificates/report",
-        { cert_ids: selected, fields },
-        "selected-certificates-report.pdf",
+        { cert_ids: selected, fields, format: reportFormat },
+        `selected-certificates-report.${reportFormat}`,
       );
       setReportOpen(false);
       toast.success(`Report downloaded for ${selected.length} certificate(s)`);
@@ -477,16 +479,12 @@ function CertificatesList() {
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
           </Select>
-          <Select
-            className="w-44"
-            value={sectionFilter}
-            onChange={(e) => { setSectionFilter(e.target.value); setPage(1); }}
-          >
-            <option value="">All sections</option>
-            {sections.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </Select>
+          <SectionMultiSelect
+            sections={sections}
+            value={sectionFilters}
+            onChange={(ids) => { setSectionFilters(ids); setPage(1); }}
+            className="w-52"
+          />
         </div>
         <Button onClick={openIssue}>Issue Certificate</Button>
       </div>
@@ -736,7 +734,13 @@ function CertificatesList() {
         <p className="mb-3 text-xs text-muted">
           Tick the details to print on each student name-tag card. The PDF will contain one card per selected student.
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="Format" hint="Word (.docx) can be edited after download.">
+          <Select value={reportFormat} onChange={(e) => setReportFormat(e.target.value as "pdf" | "docx")}>
+            <option value="pdf">PDF — 4 cards per landscape page</option>
+            <option value="docx">Word (.docx) — editable, 4 cards per landscape page</option>
+          </Select>
+        </Field>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {[
             ["student_number", "Student No (registration no)"],
             ["cert_no", "Certificate No (registration no)"],

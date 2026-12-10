@@ -4,6 +4,7 @@ import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/ap
 import { toast } from "../../lib/toast";
 import type { Batch, Section } from "../../lib/types";
 import { Alert, Button, EmptyState, Field, Input, LoadingBlock, Modal, Select, Table } from "../../components/ui";
+import SectionMultiSelect from "../../components/SectionMultiSelect";
 
 interface ModuleCell {
   subject_id: string;
@@ -74,24 +75,25 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     phone: true,
   });
   const [reportBusy, setReportBusy] = useState(false);
+  const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
   const [batches, setBatches] = useState<Batch[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [batchFilter, setBatchFilter] = useState("");
-  const [sectionFilter, setSectionFilter] = useState("");
+  const [sectionFilters, setSectionFilters] = useState<string[]>([]);
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     try {
       const params = new URLSearchParams();
       if (batchFilter) params.set("batch_id", batchFilter);
-      if (sectionFilter) params.set("section_id", sectionFilter);
+      sectionFilters.forEach((id) => params.append("section_ids", id));
       const query = params.toString() ? `?${params.toString()}` : "";
       setData(await api.get<Resp>(`/programmes/${programmeId}/marks${query}`));
       setError("");
     } catch {
       setError("Unable to load the marks sheet");
     }
-  }, [programmeId, batchFilter, sectionFilter]);
+  }, [programmeId, batchFilter, sectionFilters]);
 
   useEffect(() => {
     load();
@@ -105,7 +107,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   useEffect(() => {
     // Selections refer to the visible rows — reset them when the filter changes
     setSelected([]);
-  }, [batchFilter, sectionFilter, search]);
+  }, [batchFilter, sectionFilters.join(","), search]);
 
   const saveModule = async (student: StudentRow, module: ModuleCell, key: string, raw: string) => {
     if (!module.assignment_id) {
@@ -307,14 +309,14 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
           "Content-Type": "application/json",
           ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
         },
-        body: JSON.stringify({ user_ids: selected, fields }),
+        body: JSON.stringify({ user_ids: selected, fields, format: reportFormat }),
       });
       if (!res.ok) throw new Error("Download failed");
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${data?.programme?.slug || "programme"}-report.pdf`;
+      link.download = `${data?.programme?.slug || "programme"}-report.${reportFormat}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -448,20 +450,14 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
           </Button>
         )}
         <span className="text-sm font-medium text-muted">Filter by section</span>
-        <Select
-          value={sectionFilter}
-          onChange={(e) => setSectionFilter(e.target.value)}
+        <SectionMultiSelect
+          sections={sections}
+          value={sectionFilters}
+          onChange={setSectionFilters}
           className="w-52"
-        >
-          <option value="">All sections</option>
-          {sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-        {sectionFilter && (
-          <Button variant="ghost" onClick={() => setSectionFilter("")}>
+        />
+        {sectionFilters.length > 0 && (
+          <Button variant="ghost" onClick={() => setSectionFilters([])}>
             Clear
           </Button>
         )}
@@ -472,9 +468,9 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
 
       {modules.length === 0 || students.length === 0 ? (
         <EmptyState
-          title={students.length === 0 && (batchFilter || sectionFilter) ? "No students in this filter" : "Nothing to record yet"}
+          title={students.length === 0 && (batchFilter || sectionFilters.length > 0) ? "No students in this filter" : "Nothing to record yet"}
           subtitle={
-            students.length === 0 && (batchFilter || sectionFilter)
+            students.length === 0 && (batchFilter || sectionFilters.length > 0)
               ? "Choose another batch/section or clear the filters."
               : "Add modules (with assignments) and enrol students first."
           }
@@ -615,7 +611,13 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
         <p className="mb-3 text-xs text-muted">
           Tick the details to print on each student card. The PDF will contain one bordered card per selected student.
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="Format" hint="Word (.docx) can be edited after download.">
+          <Select value={reportFormat} onChange={(e) => setReportFormat(e.target.value as "pdf" | "docx")}>
+            <option value="pdf">PDF — 4 cards per landscape page</option>
+            <option value="docx">Word (.docx) — editable, 4 cards per landscape page</option>
+          </Select>
+        </Field>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {[
             ["student_number", "Student No (registration no)"],
             ["cert_no", "Certificate No (registration no)"],

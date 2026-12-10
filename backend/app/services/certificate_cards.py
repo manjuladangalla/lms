@@ -1,13 +1,15 @@
-"""Simple bordered name cards for selected certificates.
+"""Bordered student cards (4-up landscape) for reports, exported as PDF or DOCX.
 
-Each selected student gets a card with only the ticked fields, laid out as
-label on top and value underneath.
+Each selected student gets a card with the ticked fields laid out as label on top
+and value underneath. A landscape A4 page holds four cards (2 × 2).
 """
 
 import io
+import zipfile
+from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 
 INK = HexColor("#111827")
@@ -24,12 +26,23 @@ FIELD_LABELS = {
     "phone": "Telephone",
 }
 
-CARD_W = 270.0
-CARD_H = 250.0
-GAP = 15.0
-MARGIN = 20.0
+# Landscape A4, 2 × 2 cards per page
+PAGE_W, PAGE_H = landscape(A4)
+MARGIN = 24.0
+GAP = 18.0
 COLS = 2
-ROWS = 3
+ROWS = 2
+CARD_W = (PAGE_W - 2 * MARGIN - GAP) / COLS
+CARD_H = (PAGE_H - 2 * MARGIN - GAP) / ROWS
+
+
+def _sort_rows(rows: list[dict]) -> list[dict]:
+    return sorted(
+        rows,
+        key=lambda r: (0, str(r.get("student_number") or "").strip())
+        if str(r.get("student_number") or "").strip()
+        else (1, ""),
+    )
 
 
 def _wrap(c: canvas.Canvas, text: str, font: str, size: float, width: float) -> list[str]:
@@ -54,8 +67,8 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
     c.setLineWidth(0.9)
     c.roundRect(x, y, CARD_W, CARD_H, 8, fill=0, stroke=1)
 
-    body_x = x + 14
-    body_w = CARD_W - 28
+    body_x = x + 16
+    body_w = CARD_W - 32
     cursor = y + CARD_H - 18
 
     for key in FIELD_ORDER:
@@ -66,29 +79,29 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
             continue
 
         c.setFillColor(LABEL)
-        c.setFont("Helvetica-Bold", 6.8)
+        c.setFont("Helvetica-Bold", 8.0)
         c.drawString(body_x, cursor, FIELD_LABELS.get(key, key).upper())
-        cursor -= 10.5
+        cursor -= 12.0
 
-        size = 9.2
-        font = "Helvetica"
-        lines = _wrap(c, value, font, size, body_w)
+        size = 11.0 if key != "address" else 10.4
+        lines = _wrap(c, value, "Helvetica", size, body_w)
         max_lines = 3 if key == "address" else 2
         c.setFillColor(INK)
-        c.setFont(font, size)
+        c.setFont("Helvetica", size)
         for line in lines[:max_lines]:
             c.drawString(body_x, cursor, line)
             cursor -= size + 2
-        cursor -= 8
+        cursor -= 7
 
 
 def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
+    rows = _sort_rows(rows)
     selected = [f for f in FIELD_ORDER if f in fields]
     if not selected:
         selected = list(FIELD_ORDER)
 
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4)
+    c = canvas.Canvas(buf, pagesize=(PAGE_W, PAGE_H))
 
     for idx, row in enumerate(rows):
         slot = idx % (COLS * ROWS)
@@ -97,9 +110,116 @@ def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
         col = slot % COLS
         row_i = slot // COLS
         x = MARGIN + col * (CARD_W + GAP)
-        y = A4[1] - MARGIN - CARD_H - row_i * (CARD_H + GAP)
+        y = PAGE_H - MARGIN - CARD_H - row_i * (CARD_H + GAP)
         _draw_card(c, x, y, row, selected)
 
     c.showPage()
     c.save()
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- DOCX export
+
+
+def _docx_paragraph(text: str, *, size: int, bold: bool = False, color: str = "111827", after: int = 30) -> str:
+    props = f'<w:spacing w:before="0" w:after="{after}"/>'
+    run_props = f'<w:rPr><w:sz w:val="{size}"/><w:color w:val="{color}"/>{"<w:b/>" if bold else ""}</w:rPr>'
+    return f"<w:p><w:pPr>{props}</w:pPr><w:r>{run_props}<w:t xml:space=\"preserve\">{escape(text)}</w:t></w:r></w:p>"
+
+
+def _docx_cell(row: dict | None, fields: list[str]) -> str:
+    borders = (
+        '<w:tcBorders>'
+        '<w:top w:val="single" w:sz="6" w:color="4B5563"/>'
+        '<w:left w:val="single" w:sz="6" w:color="4B5563"/>'
+        '<w:bottom w:val="single" w:sz="6" w:color="4B5563"/>'
+        '<w:right w:val="single" w:sz="6" w:color="4B5563"/>'
+        '</w:tcBorders>'
+    )
+    width = (16838 - 1440) // 2
+    if row is None:
+        borders = (
+            '<w:tcBorders>'
+            '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>'
+            '</w:tcBorders>'
+        )
+        return f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr></w:tc>'
+
+    parts = [f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr>']
+    for key in FIELD_ORDER:
+        if key not in fields:
+            continue
+        value = str(row.get(key) or "").strip()
+        if not value:
+            continue
+        parts.append(_docx_paragraph(FIELD_LABELS.get(key, key).upper(), size=16, bold=True, color="6B7280", after=10))
+        parts.append(_docx_paragraph(value, size=22, bold=False, color="111827", after=70))
+    parts.append("</w:tc>")
+    return "".join(parts)
+
+
+def _docx_table(chunk: list[dict], fields: list[str]) -> str:
+    total_w = 16838 - 1440
+    grid = total_w // 2
+    cells = [chunk[0] if len(chunk) > 0 else None, chunk[1] if len(chunk) > 1 else None,
+             chunk[2] if len(chunk) > 2 else None, chunk[3] if len(chunk) > 3 else None]
+    return (
+        "<w:tbl><w:tblPr>"
+        f'<w:tblW w:w="{total_w}" w:type="dxa"/>'
+        '<w:tblLayout w:type="fixed"/>'
+        "</w:tblPr>"
+        f'<w:tblGrid><w:gridCol w:w="{grid}"/><w:gridCol w:w="{grid}"/></w:tblGrid>'
+        f"<w:tr>{_docx_cell(cells[0], fields)}{_docx_cell(cells[1], fields)}</w:tr>"
+        f"<w:tr>{_docx_cell(cells[2], fields)}{_docx_cell(cells[3], fields)}</w:tr>"
+        "</w:tbl>"
+    )
+
+
+def generate_certificate_cards_docx(rows: list[dict], fields: list[str]) -> bytes:
+    """Editable Word document, landscape A4, four bordered cards per page."""
+    rows = _sort_rows(rows)
+    selected = [f for f in FIELD_ORDER if f in fields]
+    if not selected:
+        selected = list(FIELD_ORDER)
+
+    body_parts: list[str] = []
+    for idx in range(0, len(rows), 4):
+        chunk = rows[idx: idx + 4]
+        if idx:
+            body_parts.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
+        body_parts.append(_docx_table(chunk, selected))
+
+    document_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body>"
+        + "".join(body_parts)
+        + '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+        '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" '
+        'w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>'
+        "</w:body></w:document>"
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        "</Types>"
+    )
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        'Target="word/document.xml"/>'
+        "</Relationships>"
+    )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", content_types)
+        archive.writestr("_rels/.rels", rels)
+        archive.writestr("word/document.xml", document_xml)
     return buf.getvalue()

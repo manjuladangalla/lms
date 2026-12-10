@@ -98,7 +98,7 @@ def format_batch_label(
         return ""
     start = f"{MONTH_NAMES[int(start_month) - 1]} {int(start_year)}"
     end = f"{MONTH_NAMES[int(end_month) - 1]} {int(end_year)}"
-    return f"From {start} to {end}"
+    return f"from {start} to {end}"
 
 
 def build_print_values(doc: dict, institute_name: str, issuer: str) -> dict:
@@ -437,10 +437,10 @@ def _generate_sample_pdf(
         c.line(x - 85 * sx, line_y, x + 85 * sx, line_y)
         c.setDash()
         c.setFillColor(HexColor("#111111"))
-        c.setFont("Times-Bold", 9.6)
+        c.setFont("Times-Bold", 10.6)
         c.drawCentredString(x, line_y - 14, name)
         c.setFillColor(HexColor("#333333"))
-        c.setFont("Times-Roman", 8.4)
+        c.setFont("Times-Roman", 9.4)
         c.drawCentredString(x, line_y - 27, role)
 
     signature(470, "D.L.U.I. Dasanayaka", "Managing Director")

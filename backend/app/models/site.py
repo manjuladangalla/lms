@@ -47,6 +47,7 @@ class CertificateReportIn(BaseModel):
 
     cert_ids: list[str]
     fields: list[str] = []
+    format: Literal["pdf", "docx"] = "pdf"
 
 
 class StudentReportIn(BaseModel):
@@ -54,6 +55,7 @@ class StudentReportIn(BaseModel):
 
     user_ids: list[str]
     fields: list[str] = []
+    format: Literal["pdf", "docx"] = "pdf"
 
 
 class CertFieldIn(BaseModel):
