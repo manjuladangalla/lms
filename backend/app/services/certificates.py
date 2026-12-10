@@ -304,8 +304,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
         extra_space = char_space * sum(max(0, len(t) - 1) for _, t in entries)
         fixed = icon_width + len(entries) * (3.2 + gap) + extra_space
         scale = max(60.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
-        total = icon_width + text_width * (scale / 100.0) + len(entries) * (3.2 + gap) + extra_space * (scale / 100.0)
-        cursor = x0 + max(0.0, (span - total) / 2)
+        cursor = x0
         for kind, text in entries:
             width = _footer_icon(c, kind, cursor, y, icon_px)
             cursor += width + 3.2
