@@ -192,7 +192,7 @@ def generate_certificate_print_pdf(
 INFO = HexColor("#3A4354")
 NAVY = HexColor("#102C5C")
 GOLD_ICON = HexColor("#E7C46B")
-FOOTER_TEXT = HexColor("#8CC4EA")  # single flat footer colour (legible on the navy ribbon)
+FOOTER_TEXT = HexColor("#A9D6F5")  # bright single footer colour for the navy ribbon
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 _FA_BRANDS = ASSETS / "fonts" / "fa-brands-400.ttf"
@@ -280,9 +280,9 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
 
     from reportlab.pdfbase import pdfmetrics
 
-    icon_size = 12.4
-    gap = 8.5
-    size = 12.4
+    icon_size = 13.2
+    gap = 8.0
+    size = 13.2
     icon_width = sum(
         pdfmetrics.stringWidth(ICON_GLYPHS[k][1], ICON_GLYPHS[k][0], icon_size)
         for k, _ in entries
@@ -291,7 +291,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
     text_width = sum(c.stringWidth(text, FOOTER_FONT, size) for _, text in entries)
     fixed = icon_width + len(entries) * (3.2 + gap)
     # Keep the type large; condense horizontally only if the data is long
-    span = 490.0
+    span = 500.0
     scale = max(72.0, min(100.0, ((span - fixed) / text_width) * 100.0)) if text_width else 100.0
 
     y = 40.0
@@ -327,7 +327,7 @@ def _generate_sample_pdf(
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
     # Verification QR — on the right, below the batch dates
-    qx, qy = 850 * sx, h - 1399 * sy
+    qx, qy = 890 * sx, h - 1399 * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -417,11 +417,11 @@ def _generate_sample_pdf(
 
     # Red seal moved to the bottom-left (where the QR used to be)
     if SEAL.exists():
-        seal_px = 230
+        seal_px = 250
         c.drawImage(
             ImageReader(str(SEAL)),
             (200 - seal_px / 2) * sx,
-            h - (1320 + seal_px / 2) * sy,
+            h - (1310 + seal_px / 2) * sy,
             width=seal_px * sx,
             height=seal_px * sy,
             mask="auto",
