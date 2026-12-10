@@ -69,6 +69,13 @@ async def lifespan(app: FastAPI):
         marked = await repair_progress_from_marks(get_db())
         if marked:
             print(f"[migrate] set progress from entered marks for {marked} enrolment(s)")
+        from app.services.registration_migration import run_registration_renumber_once
+
+        renumbered = await run_registration_renumber_once(get_db())
+        if renumbered and not renumbered.get("skipped"):
+            print(f"[migrate] renumbered students from {renumbered['first_number']} to {renumbered['last_number']} and removed {renumbered['certificates_deleted']} certificate(s)")
+        elif renumbered:
+            print(f"[migrate] registration renumber skipped: {renumbered['skipped']}")
     except Exception as exc:
         print(f"[warn] certificate identity backfill skipped: {exc}")
     await ensure_bucket()

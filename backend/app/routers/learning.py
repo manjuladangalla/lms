@@ -940,14 +940,32 @@ async def _issue_certificate_for(
     if not student or not programme:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Student or programme not found")
 
-    seq = await db.certificates.count_documents({}) + 1
-    cert_no = f"NLPA/{datetime.now().year}/ENG/{seq:04d}"
-
-    # The register number is always the student's number (one identifier everywhere).
-    await db.users.update_one(
-        {"_id": user_id}, {"$set": {"student_number": cert_no, "updated_at": _now()}}
-    )
-    student["student_number"] = cert_no
+    student_number = (student.get("student_number") or "").strip()
+    if student_number and not student_number.upper().startswith("STU-"):
+        # The student number is the source of truth — the certificate uses it.
+        cert_no = student_number
+    else:
+        year = datetime.now().year
+        prefix = f"NLPA/{year}/ENG/"
+        certs = await db.certificates.find(
+            {"cert_no": {"$regex": f"^{prefix}"}}, {"cert_no": 1}
+        ).to_list(50000)
+        users = await db.users.find(
+            {"student_number": {"$regex": f"^{prefix}"}}, {"student_number": 1}
+        ).to_list(50000)
+        tails = []
+        for item in list(certs) + list(users):
+            raw = str(item.get("cert_no") or item.get("student_number") or "")
+            tail = raw.rsplit("/", 1)[-1]
+            if tail.isdigit():
+                tails.append(tail)
+        width = max((len(t) for t in tails), default=4)
+        seq = (max((int(t) for t in tails), default=0) + 1)
+        cert_no = f"{prefix}{seq:0{width}d}"
+        await db.users.update_one(
+            {"_id": user_id}, {"$set": {"student_number": cert_no, "updated_at": _now()}}
+        )
+        student["student_number"] = cert_no
 
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
     institute_name = settings_doc.get("site_name", "LMS Institute")
@@ -1359,6 +1377,16 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
                 update["module_grades"] = modules
             owner = await db.users.find_one({"_id": doc["user_id"]})
             if owner:
+                owner_number = (owner.get("student_number") or "").strip()
+                if owner_number and not owner_number.upper().startswith("STU-") and owner_number != doc.get("cert_no"):
+                    clash = await db.certificates.find_one(
+                        {"cert_no": owner_number, "_id": {"$ne": doc["_id"]}}
+                    )
+                    if not clash:
+                        doc["cert_no"] = owner_number
+                        doc["student_number"] = owner_number
+                        update["cert_no"] = owner_number
+                        update["student_number"] = owner_number
                 initial = (owner.get("initial_name") or "").strip() or None
                 if initial != doc.get("student_initial_name"):
                     doc["student_initial_name"] = initial

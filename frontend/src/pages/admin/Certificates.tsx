@@ -139,7 +139,7 @@ function CertificatesList() {
   const load = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), size: "15" });
+      const params = new URLSearchParams({ page: String(page), size: "100" });
       if (q) params.set("q", q);
       if (batchFilter) params.set("batch_id", batchFilter);
       sectionFilters.forEach((id) => params.append("section_ids", id));
@@ -620,7 +620,7 @@ function CertificatesList() {
               </tr>
             ))}
           </Table>
-          <Pagination page={data?.page || 1} total={data?.total || 0} size={data?.size || 15} onPage={setPage} />
+          <Pagination page={data?.page || 1} total={data?.total || 0} size={data?.size || 100} onPage={setPage} />
         </>
       )}
 
@@ -1149,3 +1149,5 @@ function TemplateDesigner({ readOnly }: { readOnly: boolean }) {
     </div>
   );
 }
+
+

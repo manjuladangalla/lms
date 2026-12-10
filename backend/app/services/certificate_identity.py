@@ -70,10 +70,10 @@ async def backfill_certificate_titles(db) -> int:
 
 
 async def backfill_student_register_numbers(db) -> int:
-    """Make each certificate's student number the same as its certificate number.
+    """Keep certificate student numbers aligned without overwriting manual numbers.
 
-    Also points the student's profile at their latest certificate number.
-    Runs idempotently on every startup.
+    Student numbers are the source of truth. Only auto-generated STU- numbers are
+    replaced, and each certificate's student_number follows the student's number.
     """
     certs = (
         await db.certificates.find(
@@ -93,17 +93,21 @@ async def backfill_student_register_numbers(db) -> int:
         if not cert_no:
             continue
         uid = cert.get("user_id")
-        if uid:
-            latest_by_user[uid] = cert_no
-        if cert.get("student_number") != cert_no:
+        if not uid:
+            continue
+        number = latest_by_user.get(uid)
+        if number is None:
+            user = await db.users.find_one({"_id": uid}, {"student_number": 1})
+            number = (user or {}).get("student_number") or ""
+            if not number or number.upper().startswith("STU-"):
+                await db.users.update_one(
+                    {"_id": uid}, {"$set": {"student_number": cert_no}}
+                )
+                number = cert_no
+            latest_by_user[uid] = number
+        if cert.get("student_number") != number:
             await db.certificates.update_one(
-                {"_id": cert["_id"]}, {"$set": {"student_number": cert_no}}
+                {"_id": cert["_id"]}, {"$set": {"student_number": number}}
             )
-            updated += 1
-
-    for uid, number in latest_by_user.items():
-        user = await db.users.find_one({"_id": uid}, {"student_number": 1})
-        if user and user.get("student_number") != number:
-            await db.users.update_one({"_id": uid}, {"$set": {"student_number": number}})
             updated += 1
     return updated

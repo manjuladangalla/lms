@@ -12,7 +12,7 @@ export default function AdminResults() {
   const load = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), size: "15" });
+      const params = new URLSearchParams({ page: String(page), size: "100" });
       if (status) params.set("status_", status);
       const qs = params.toString().replace("status_=", "status=");
       setData(await api.get<Paged<Attempt>>(`/attempts?${qs}`));
@@ -73,9 +73,10 @@ export default function AdminResults() {
               </tr>
             ))}
           </Table>
-          <Pagination page={data?.page || 1} total={data?.total || 0} size={data?.size || 15} onPage={setPage} />
+          <Pagination page={data?.page || 1} total={data?.total || 0} size={data?.size || 100} onPage={setPage} />
         </>
       )}
     </div>
   );
 }
+

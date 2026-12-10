@@ -93,6 +93,7 @@ export default function AdminStudents() {
     initial_name: "",
     certificate_name_mode: "full",
     joined_date: "",
+    student_number: "",
     address: "",
     batch_id: "",
     section_id: "",
@@ -374,6 +375,7 @@ export default function AdminStudents() {
       initial_name: u.initial_name || "",
       certificate_name_mode: u.certificate_name_mode || "full",
       joined_date: toDateInput(u.joined_date || u.created_at),
+      student_number: u.student_number || "",
       address: u.address || "",
       batch_id: matchedBatch,
       section_id: matchedSection,
@@ -744,9 +746,13 @@ export default function AdminStudents() {
           <Field label="Phone">
             <Input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
           </Field>
-          {editUser?.student_number && (
-            <Field label="Student number" hint="Generated automatically when the account is created.">
-              <Input value={editUser.student_number} readOnly className="font-mono" />
+          {editUser?.role === "student" && (
+            <Field label="Student number" hint="Certificate number uses this number. Editable so it can be corrected/restored.">
+              <Input
+                value={editForm.student_number}
+                onChange={(e) => setEditForm({ ...editForm, student_number: e.target.value })}
+                className="font-mono"
+              />
             </Field>
           )}
           {editUser?.role === "student" && (

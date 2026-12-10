@@ -249,6 +249,11 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     data = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
+    if "student_number" in data:
+        number = (data.get("student_number") or "").strip() or None
+        data["student_number"] = number
+        if number and await db.users.find_one({"student_number": number, "_id": {"$ne": user_id}}):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Student number already exists")
     for key in ("nic_number", "passport_number", "driving_licence_number"):
         if key in data:
             data[key] = clean_identity(data[key])  # blank clears the value

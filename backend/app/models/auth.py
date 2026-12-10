@@ -94,6 +94,7 @@ class UserAdminUpdate(BaseModel):
     passport_number: str | None = Field(default=None, max_length=32)
     driving_licence_number: str | None = Field(default=None, max_length=32)
     # Student profile
+    student_number: str | None = Field(default=None, max_length=64)
     initial_name: str | None = Field(default=None, max_length=160)
     certificate_name_mode: Literal["full", "initial"] | None = None
     address: str | None = Field(default=None, max_length=500)
