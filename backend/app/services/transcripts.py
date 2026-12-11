@@ -5,7 +5,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor
-from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
@@ -148,7 +148,7 @@ def _rich(
     size: float = 11.0,
     leading: float = 14.5,
     color=INK,
-    align=TA_LEFT,
+    align=TA_JUSTIFY,
 ) -> float:
     style = ParagraphStyle(
         "transcript-body",
@@ -284,7 +284,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
                 width=CONTENT_W - 16,
                 size=10.8,
                 leading=14.0,
-                align=TA_LEFT,
             )
         y -= 6
 
@@ -337,6 +336,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
