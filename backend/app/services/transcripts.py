@@ -176,36 +176,36 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     # ---------------- header ----------------
     logo_size = 70
     if LOGO.exists():
-        c.drawImage(str(LOGO), LEFT, H - 166, width=logo_size, height=logo_size, mask="auto")
+        c.drawImage(str(LOGO), LEFT, H - 132, width=logo_size, height=logo_size, mask="auto")
 
     name_text = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PVT) LTD"
     reg_text = "Registered under the Companies Act No. 07 of 2007, Sri Lanka   |   Reg. No: PV 00378862"
     addr_text = "No. 150/5/1, Sithumina Mawatha, Godagama, Homagama, Sri Lanka"
     contact_1 = "Hotline: 071 352 5575   |   Call & WhatsApp: 077 830 4025"
     contact_2 = "Email: nexuslpa@gmail.com   |   web: nexusacademy.lk"
-    head_cx = W / 2 + 28
+    head_x = LEFT + logo_size + 16
 
     c.setFillColor(NAVY)
     c.setFont("Helvetica-Bold", 12.5)
-    c.drawCentredString(head_cx, H - 95, name_text)
+    c.drawString(head_x, H - 72, name_text)
 
     c.setFillColor(MUTED)
     c.setFont("Helvetica-Bold", 9.0)
-    c.drawCentredString(head_cx, H - 112, reg_text)
-    c.drawCentredString(head_cx, H - 125, addr_text)
-    c.drawCentredString(head_cx, H - 138, contact_1)
-    c.drawCentredString(head_cx, H - 151, contact_2)
+    c.drawString(head_x, H - 89, reg_text)
+    c.drawString(head_x, H - 102, addr_text)
+    c.drawString(head_x, H - 115, contact_1)
+    c.drawString(head_x, H - 128, contact_2)
 
     # Rule across the standard margins, under the header text
     c.setStrokeColor(GOLD)
     c.setLineWidth(1.5)
-    c.line(LEFT, H - 164, RIGHT, H - 164)
+    c.line(LEFT, H - 140, RIGHT, H - 140)
     c.setStrokeColor(NAVY)
     c.setLineWidth(0.5)
-    c.line(LEFT, H - 167, RIGHT, H - 167)
+    c.line(LEFT, H - 143, RIGHT, H - 143)
 
     # ---------------- reference / date ----------------
-    y = H - 182
+    y = H - 157
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10)
     c.drawString(LEFT, y, f"Ref. No: {cert.get('cert_no') or ''}")
@@ -307,12 +307,12 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     sig_x1 = LEFT + 220
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10.5)
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 14, "D.L.U.I. Dasanayaka")
+    c.drawString(LEFT, sig_y - 14, "D.L.U.I. Dasanayaka")
     c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 26, "Managing Director")
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 38, "Nexus Language and Psychology Academy")
-    c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 49, "(Pvt) Ltd")
+    c.drawString(LEFT, sig_y - 26, "Managing Director")
+    c.drawString(LEFT, sig_y - 38, "Nexus Language and Psychology Academy")
+    c.drawString(LEFT, sig_y - 49, "(Pvt) Ltd")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
@@ -339,6 +339,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+
+
 
 
 
