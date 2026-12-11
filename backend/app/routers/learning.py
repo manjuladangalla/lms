@@ -845,7 +845,7 @@ def _certificate_duration_hours(doc: dict) -> int | None:
 
 
 def _registration_sort_key(row: dict):
-    reg = str(row.get("student_number") or "").strip()
+    reg = str(row.get("registration_no") or row.get("student_number") or "").strip()
     return (0, reg) if reg else (1, "")
 
 
@@ -868,11 +868,6 @@ def _user_batch_label(user: dict) -> str:
         user.get("batch_end_year"),
         user.get("batch_end_month"),
     )
-
-
-def _full_address(user: dict) -> str:
-    parts = [user.get("address"), user.get("city"), user.get("district"), user.get("country")]
-    return ", ".join(str(p).strip() for p in parts if p and str(p).strip())
 
 
 async def _refresh_verify_cache(db, doc: dict) -> None:
@@ -1597,9 +1592,18 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
             {
                 "student_number": doc.get("student_number") or owner.get("student_number"),
                 "cert_no": doc.get("cert_no"),
+                "registration_no": (
+                    doc.get("student_number")
+                    or owner.get("student_number")
+                    or doc.get("cert_no")
+                    or ""
+                ),
                 "student_name": doc.get("student_name") or owner.get("name"),
                 "initial_name": owner.get("initial_name") or doc.get("student_initial_name"),
-                "address": _full_address(owner),
+                "address": owner.get("address"),
+                "city": owner.get("city"),
+                "district": owner.get("district"),
+                "country": owner.get("country"),
                 "phone": owner.get("phone"),
                 "batch": _certificate_batch_label(doc),
                 "section": owner.get("section"),
@@ -1652,8 +1656,17 @@ async def programme_students_report(
                 "student_name": user.get("name"),
                 "student_number": user.get("student_number") or cert.get("student_number"),
                 "cert_no": cert.get("cert_no"),
+                "registration_no": (
+                    user.get("student_number")
+                    or cert.get("student_number")
+                    or cert.get("cert_no")
+                    or ""
+                ),
                 "initial_name": user.get("initial_name"),
-                "address": _full_address(user),
+                "address": user.get("address"),
+                "city": user.get("city"),
+                "district": user.get("district"),
+                "country": user.get("country"),
                 "phone": user.get("phone"),
                 "batch": _user_batch_label(user),
                 "section": user.get("section"),

@@ -67,16 +67,18 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
   const [issueDate, setIssueDate] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
   const [reportFields, setReportFields] = useState<Record<string, boolean>>({
-    student_number: true,
-    cert_no: true,
     student_name: true,
     initial_name: true,
+    registration_no: true,
     address: true,
+    city: true,
+    district: true,
+    country: true,
     phone: true,
+    certificate_name: true,
     batch: true,
     section: true,
     joined_date: true,
-    certificate_name: true,
   });
   const [reportBusy, setReportBusy] = useState(false);
   const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
@@ -297,7 +299,7 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
       toast.error("Select at least one student first");
       return;
     }
-    setReportFields({ student_number: true, cert_no: true, student_name: true, initial_name: true, address: true, phone: true, batch: true, section: true, joined_date: true, certificate_name: true });
+    setReportFields({ student_name: true, initial_name: true, registration_no: true, address: true, city: true, district: true, country: true, phone: true, certificate_name: true, batch: true, section: true, joined_date: true });
     setReportOpen(true);
   };
 
@@ -627,16 +629,18 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
         </Field>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {[
-            ["student_number", "Student No (registration no)"],
-            ["cert_no", "Certificate No (registration no)"],
             ["student_name", "Full name"],
             ["initial_name", "Name with initials"],
+            ["registration_no", "Registration No"],
             ["address", "Address"],
+            ["city", "City"],
+            ["district", "District"],
+            ["country", "Country"],
             ["phone", "Telephone number"],
+            ["certificate_name", "Certificate name"],
             ["batch", "Batch"],
             ["section", "Section"],
             ["joined_date", "Joined date"],
-            ["certificate_name", "Certificate name"],
           ].map(([key, label]) => (
             <label
               key={key}

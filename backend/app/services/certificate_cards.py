@@ -18,28 +18,45 @@ BORDER = HexColor("#4B5563")
 
 FIELD_ORDER = [
     "student_name",
-    "student_number",
-    "cert_no",
     "initial_name",
+    "registration_no",
     "address",
+    "city",
+    "district",
+    "country",
     "phone",
+    "certificate_name",
     "batch",
     "section",
     "joined_date",
-    "certificate_name",
 ]
 FIELD_LABELS = {
     "student_name": "Full Name",
-    "student_number": "Student No",
-    "cert_no": "Certificate No",
     "initial_name": "Name with Initials",
+    "registration_no": "Registration No",
     "address": "Address",
+    "city": "City",
+    "district": "District",
+    "country": "Country",
     "phone": "Telephone",
+    "certificate_name": "Certificate Name",
     "batch": "Batch",
     "section": "Section",
     "joined_date": "Joined Date",
-    "certificate_name": "Certificate Name",
 }
+
+# Fixed two-column card layout: personal details on the left, programme details right.
+LEFT_FIELDS = [
+    "student_name",
+    "initial_name",
+    "registration_no",
+    "address",
+    "city",
+    "district",
+    "country",
+    "phone",
+]
+RIGHT_FIELDS = ["certificate_name", "batch", "section", "joined_date"]
 
 # Landscape A4, 2 × 2 cards per page
 PAGE_W, PAGE_H = landscape(A4)
@@ -54,8 +71,8 @@ CARD_H = (PAGE_H - 2 * MARGIN - GAP) / ROWS
 def _sort_rows(rows: list[dict]) -> list[dict]:
     return sorted(
         rows,
-        key=lambda r: (0, str(r.get("student_number") or "").strip())
-        if str(r.get("student_number") or "").strip()
+        key=lambda r: (0, str(r.get("registration_no") or "").strip())
+        if str(r.get("registration_no") or "").strip()
         else (1, ""),
     )
 
@@ -104,23 +121,18 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
             cy -= size + 1.8
         return cy - 4.0
 
-    # Full name across the top
-    if "student_name" in fields:
-        cursor = draw_field("student_name", body_x, cursor, body_w, 8.0, 11.0) - 3
-
-    remaining = [k for k in FIELD_ORDER if k != "student_name" and k in fields and str(row.get(k) or "").strip()]
-    if len(remaining) > 5:
-        split = (len(remaining) + 1) // 2
-        columns = [remaining[:split], remaining[split:]]
-        col_w = (body_w - 14) / 2
-        for ci, keys in enumerate(columns):
-            cx = body_x + ci * (col_w + 14)
-            cy = cursor
-            for key in keys:
+    # Two fixed columns: personal details on the left, programme details on the right
+    col_w = (body_w - 14) / 2
+    for ci, keys in enumerate((LEFT_FIELDS, RIGHT_FIELDS)):
+        cx = body_x + ci * (col_w + 14)
+        cy = cursor
+        for key in keys:
+            if key not in fields or not str(row.get(key) or "").strip():
+                continue
+            if key == "student_name":
+                cy = draw_field(key, cx, cy, col_w, 8.0, 11.0)
+            else:
                 cy = draw_field(key, cx, cy, col_w, 7.2, 9.8)
-    else:
-        for key in remaining:
-            cursor = draw_field(key, body_x, cursor, body_w, 8.0, 11.0)
 
 
 def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
@@ -182,33 +194,32 @@ def _docx_cell(row: dict | None, fields: list[str]) -> str:
         return f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr></w:tc>'
 
     parts = [f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>{borders}</w:tcPr>']
-    if "student_name" in fields:
-        value = str(row.get("student_name") or "").strip()
-        if value:
-            parts.append(_docx_field("student_name", value, 16, 22, 40))
+    inner_w = (width - 120) // 2
+    border_none = (
+        '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/>'
+        '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
+        '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
+    )
 
-    remaining = [k for k in FIELD_ORDER if k != "student_name" and k in fields and str(row.get(k) or "").strip()]
-    if len(remaining) > 5:
-        split = (len(remaining) + 1) // 2
-        left, right = remaining[:split], remaining[split:]
-        inner_w = (width - 120) // 2
-        border_none = (
-            '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/>'
-            '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
-            '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
-        )
-        left_xml = "".join(_docx_field(k, str(row.get(k) or "").strip(), 14, 20, 30) for k in left)
-        right_xml = "".join(_docx_field(k, str(row.get(k) or "").strip(), 14, 20, 30) for k in right)
-        parts.append(
-            '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
-            f"{border_none}</w:tblPr><w:tblGrid>"
-            f'<w:gridCol w:w="{inner_w}"/><w:gridCol w:w="{inner_w}"/></w:tblGrid>'
-            f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{left_xml}</w:tc>'
-            f'<w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{right_xml}</w:tc></w:tr></w:tbl>'
-        )
-    else:
-        for key in remaining:
-            parts.append(_docx_field(key, str(row.get(key) or "").strip(), 16, 22, 60))
+    def column_xml(keys: list[str]) -> str:
+        chunks: list[str] = []
+        for key in keys:
+            value = str(row.get(key) or "").strip()
+            if key not in fields or not value:
+                continue
+            if key == "student_name":
+                chunks.append(_docx_field(key, value, 16, 22, 30))
+            else:
+                chunks.append(_docx_field(key, value, 14, 20, 30))
+        return "".join(chunks)
+
+    parts.append(
+        '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
+        f"{border_none}</w:tblPr><w:tblGrid>"
+        f'<w:gridCol w:w="{inner_w}"/><w:gridCol w:w="{inner_w}"/></w:tblGrid>'
+        f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(LEFT_FIELDS)}</w:tc>'
+        f'<w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(RIGHT_FIELDS)}</w:tc></w:tr></w:tbl>'
+    )
     parts.append("</w:tc>")
     return "".join(parts)
 

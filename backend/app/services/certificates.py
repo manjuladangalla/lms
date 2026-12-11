@@ -18,6 +18,9 @@ PAGE_W, PAGE_H = landscape(letter)
 # Cleaned sample certificate artwork (A4 portrait), used for the downloadable PDF.
 SAMPLE_BG = Path(__file__).resolve().parent.parent / "assets" / "certificate-blank.jpg"
 SEAL = Path(__file__).resolve().parent.parent / "assets" / "certificate-seal.png"
+WATERMARK = Path(__file__).resolve().parent.parent / "assets" / "certificate-watermark.png"
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+WORDMARK = Path(__file__).resolve().parent.parent / "assets" / "certificate-wordmark.png"
 SAMPLE_PX_W, SAMPLE_PX_H = 1130, 1599
 
 DEFAULT_PRINT_TEMPLATE: dict = {
@@ -341,6 +344,38 @@ def _generate_sample_pdf(
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
+    if WATERMARK.exists():
+        wm = 470
+        c.drawImage(
+            str(WATERMARK),
+            (565 - wm / 2) * sx,
+            h - (860 + wm / 2) * sy,
+            width=wm * sx,
+            height=wm * sy,
+            mask="auto",
+        )
+
+    # Branding header: logo + NEXUS wordmark (drawn on the clean background plate)
+    if LOGO.exists():
+        logo_px = 228
+        c.drawImage(
+            str(LOGO),
+            (565 - logo_px / 2) * sx,
+            h - (63 + logo_px) * sy,
+            width=logo_px * sx,
+            height=logo_px * sy,
+            mask="auto",
+        )
+    if WORDMARK.exists():
+        word_w, word_h = 246, 64
+        c.drawImage(
+            str(WORDMARK),
+            (565 - word_w / 2) * sx,
+            h - (318 + word_h) * sy,
+            width=word_w * sx,
+            height=word_h * sy,
+            mask="auto",
+        )
 
     # Verification QR — on the right, below the batch dates
     qx, qy = 890 * sx, 1.2 * 28.3464567 + (140 - 159 / 2) * sy
@@ -365,16 +400,16 @@ def _generate_sample_pdf(
     while lang_size > 18 and c.stringWidth("LANGUAGE AND PSYCHOLOGY", "Times-Bold", lang_size) > w - 140:
         lang_size -= 0.5
     c.setFont("Times-Bold", lang_size)
-    c.drawCentredString(w / 2, h - 395 * sy, "LANGUAGE AND PSYCHOLOGY")
-    c.drawCentredString(w / 2, h - 452 * sy, "ACADEMY")
+    c.drawCentredString(w / 2, h - 430 * sy, "LANGUAGE AND PSYCHOLOGY")
+    c.drawCentredString(w / 2, h - 487 * sy, "ACADEMY")
 
     # Certificate heading
     c.setFillColor(HexColor("#B08A3E"))
     c.setFont("Times-Bold", 27)
-    c.drawCentredString(w / 2, h - 645 * sy, "CERTIFICATE OF COMPLETION")
+    c.drawCentredString(w / 2, h - 600 * sy, "CERTIFICATE OF COMPLETION")
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 12.5)
-    c.drawCentredString(w / 2, h - 725 * sy, "This is to certify that")
+    c.drawCentredString(w / 2, h - 680 * sy, "This is to certify that")
 
     # Student name (moved up, with its own underline)
     name_size = 21.0
@@ -382,15 +417,15 @@ def _generate_sample_pdf(
         name_size -= 0.5
     c.setFillColor(HexColor("#141414"))
     c.setFont("Times-Bold", name_size)
-    c.drawCentredString(w / 2, h - 800 * sy, student_name)
+    c.drawCentredString(w / 2, h - 755 * sy, student_name)
     c.setStrokeColor(HexColor("#B08A3E"))
     c.setLineWidth(1.2)
-    c.line(w / 2 - 375 * sx, h - 816 * sy, w / 2 + 375 * sx, h - 816 * sy)
+    c.line(w / 2 - 375 * sx, h - 771 * sy, w / 2 + 375 * sx, h - 771 * sy)
 
     # Completion wording
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 12.5)
-    c.drawCentredString(w / 2, h - 880 * sy, "has successfully completed the")
+    c.drawCentredString(w / 2, h - 835 * sy, "has successfully completed the")
 
     # Programme (navy, centred)
     prog_size = 15.0
@@ -398,7 +433,7 @@ def _generate_sample_pdf(
         prog_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-Bold", prog_size)
-    c.drawCentredString(w / 2, h - 930 * sy, programme_name)
+    c.drawCentredString(w / 2, h - 885 * sy, programme_name)
 
     # Skills line
     covering = "Covering the skills of reading, writing, listening, and speaking"
@@ -407,12 +442,12 @@ def _generate_sample_pdf(
         cover_size -= 0.5
     c.setFillColor(HexColor("#333333"))
     c.setFont("Times-Italic", cover_size)
-    c.drawCentredString(w / 2, h - 990 * sy, covering)
+    c.drawCentredString(w / 2, h - 945 * sy, covering)
 
     # Conducted by + institute
     c.setFillColor(HexColor("#333333"))
     c.setFont("Times-Italic", 12.0)
-    c.drawCentredString(w / 2, h - 1035 * sy, "conducted by")
+    c.drawCentredString(w / 2, h - 990 * sy, "conducted by")
 
     company = "NEXUS LANGUAGE AND PSYCHOLOGY ACADEMY (PRIVATE) LIMITED"
     company_size = 13.0
@@ -420,7 +455,7 @@ def _generate_sample_pdf(
         company_size -= 0.5
     c.setFillColor(HexColor("#102642"))
     c.setFont("Times-BoldItalic", company_size)
-    c.drawCentredString(w / 2, h - 1066 * sy, company)
+    c.drawCentredString(w / 2, h - 1021 * sy, company)
 
     # Batch start → end, after the institute name
     if batch_label:
@@ -429,7 +464,7 @@ def _generate_sample_pdf(
             batch_size -= 0.25
         c.setFillColor(HexColor("#102642"))
         c.setFont("Times-Bold", batch_size)
-        c.drawCentredString(w / 2, h - 1102 * sy, batch_label)
+        c.drawCentredString(w / 2, h - 1057 * sy, batch_label)
 
     # Red seal moved to the bottom-left (where the QR used to be)
     if SEAL.exists():
@@ -467,8 +502,8 @@ def _generate_sample_pdf(
     # Date + certificate number (bottom-left, matching the sample)
     c.setFillColor(HexColor("#1E1E1E"))
     c.setFont("Times-Roman", 11.5)
-    c.drawCentredString(w / 2, h - 1150 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
-    c.drawCentredString(w / 2, h - 1178 * sy, f"Registration No: {cert_no}")
+    c.drawCentredString(w / 2, h - 1105 * sy, f"Date of Issue: {_fmt_date(completion_date)}")
+    c.drawCentredString(w / 2, h - 1133 * sy, f"Registration No: {cert_no}")
 
     # Contact footer, to the right of the QR so nothing overlaps
     if footer:
@@ -582,6 +617,8 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
+
 
 
 
