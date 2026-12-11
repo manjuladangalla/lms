@@ -5,7 +5,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor
-from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
@@ -148,7 +148,7 @@ def _rich(
     size: float = 11.0,
     leading: float = 14.5,
     color=INK,
-    align=TA_LEFT,
+    align=TA_JUSTIFY,
 ) -> float:
     style = ParagraphStyle(
         "transcript-body",
@@ -306,10 +306,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     sig_x1 = LEFT + 220
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10.5)
-    c.drawCentredString(W / 2, sig_y - 14, "D.L.U.I. Dasanayaka")
+    c.drawString(LEFT, sig_y - 14, "D.L.U.I. Dasanayaka")
     c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
-    c.drawCentredString(W / 2, sig_y - 26, "Managing Director")
+    c.drawString(LEFT, sig_y - 26, "Managing Director")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
@@ -336,6 +336,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
