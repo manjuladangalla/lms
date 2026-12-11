@@ -1574,9 +1574,9 @@ async def bulk_download_certificates(body: CertificateBulkIn, user: dict = Depen
                 duration_hours=_certificate_duration_hours(cert),
             )
             safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
-            archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)
+            archive.writestr(f"certificates/{safe_no}_{values['student_name']}.pdf", pdf)
             transcript_pdf = await _transcript_bytes(db, cert)
-            archive.writestr(f"{safe_no}_{values['student_name']}_transcript.pdf", transcript_pdf)
+            archive.writestr(f"transcript/{safe_no}_{values['student_name']}_transcript.pdf", transcript_pdf)
 
     return Response(
         content=buffer.getvalue(),
@@ -2023,9 +2023,9 @@ async def download_programme_certificates(
                 duration_hours=_certificate_duration_hours(cert),
             )
             safe_no = (cert.get("cert_no") or "certificate").replace("/", "-")
-            archive.writestr(f"{safe_no}_{values['student_name']}.pdf", pdf)
+            archive.writestr(f"certificates/{safe_no}_{values['student_name']}.pdf", pdf)
             transcript_pdf = await _transcript_bytes(db, cert)
-            archive.writestr(f"{safe_no}_{values['student_name']}_transcript.pdf", transcript_pdf)
+            archive.writestr(f"transcript/{safe_no}_{values['student_name']}_transcript.pdf", transcript_pdf)
 
     filename = f"{(programme.get('slug') or pid)}-certificates.zip"
     return Response(
@@ -2084,4 +2084,5 @@ async def certificate_transcript(cert_id: str, user: dict = Depends(require_staf
 @router.get("/verify/{cert_no}", response_model=VerifyOut)
 async def verify_certificate(cert_no: str):
     return await _verify_lookup(get_db(), cert_no)
+
 
