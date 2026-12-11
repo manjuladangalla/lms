@@ -315,8 +315,8 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
                 + gap
             )
 
-    draw_line(entries1, 26.0)
-    draw_line(entries2, 12.0, font_size=10.5, icon_px=10.5)
+    draw_line(entries1, 38.0)
+    draw_line(entries2, 24.0, font_size=10.5, icon_px=10.5)
 
 
 def _generate_sample_pdf(
@@ -582,6 +582,7 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
 
 
 
