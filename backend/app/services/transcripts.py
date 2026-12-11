@@ -306,10 +306,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     sig_x1 = LEFT + 220
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10.5)
-    c.drawString(LEFT, sig_y - 14, "D.L.U.I. Dasanayaka")
+    c.drawCentredString(W / 2, sig_y - 14, "D.L.U.I. Dasanayaka")
     c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
-    c.drawString(LEFT, sig_y - 26, "Managing Director")
+    c.drawCentredString(W / 2, sig_y - 26, "Managing Director")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
@@ -336,6 +336,7 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.showPage()
     c.save()
     return buf.getvalue()
+
 
 
 
