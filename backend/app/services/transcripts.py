@@ -311,8 +311,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.setFont("Times-Roman", 9.2)
     c.setFillColor(MUTED)
     c.drawString(LEFT, sig_y - 26, "Managing Director")
-    c.drawString(LEFT, sig_y - 38, "Nexus Language and Psychology Academy")
-    c.drawString(LEFT, sig_y - 49, "(Pvt) Ltd")
 
     # QR to the public verification page
     verify_url = cert.get("verify_url") or "https://nexusacademy.lk/verify"
