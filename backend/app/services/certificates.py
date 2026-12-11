@@ -315,8 +315,8 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
                 + gap
             )
 
-    draw_line(entries1, 44.0)
-    draw_line(entries2, 28.0, font_size=10.5, icon_px=10.5)
+    draw_line(entries1, 26.0)
+    draw_line(entries2, 12.0, font_size=10.5, icon_px=10.5)
 
 
 def _generate_sample_pdf(
@@ -343,7 +343,7 @@ def _generate_sample_pdf(
     c.drawImage(str(SAMPLE_BG), 0, 0, width=w, height=h)
 
     # Verification QR — on the right, below the batch dates
-    qx, qy = 890 * sx, 2.2 * 28.3464567 + (140 - 159 / 2) * sy
+    qx, qy = 890 * sx, 1.2 * 28.3464567 + (140 - 159 / 2) * sy
     qw, qh = 156 * sx, 159 * sy
     if qr_image:
         c.setFillColor(white)
@@ -439,7 +439,7 @@ def _generate_sample_pdf(
         c.drawImage(
             ImageReader(str(SEAL)),
             (208 - seal_px / 2) * sx,
-            2.2 * cm,
+            1.2 * cm,
             width=seal_px * sx,
             height=seal_px * sy,
             mask="auto",
@@ -582,6 +582,7 @@ async def issue_certificate_assets(system_pdf: bytes, print_pdf: bytes, qr_png: 
     pdf_url = await upload_bytes(system_pdf, "certificates/pdf", "application/pdf")
     print_pdf_url = await upload_bytes(print_pdf, "certificates/print", "application/pdf")
     return {"qr_url": qr_url, "pdf_url": pdf_url, "print_pdf_url": print_pdf_url}
+
 
 
 

@@ -288,9 +288,6 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     sig_y = 104
     sig_x0 = LEFT
     sig_x1 = LEFT + 220
-    c.setStrokeColor(INK)
-    c.setLineWidth(0.7)
-    c.line(sig_x0, sig_y, sig_x1, sig_y)
     c.setFillColor(INK)
     c.setFont("Times-Bold", 10.5)
     c.drawCentredString((sig_x0 + sig_x1) / 2, sig_y - 14, "D.L.U.I. Dasanayaka")
