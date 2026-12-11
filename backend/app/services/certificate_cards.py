@@ -102,37 +102,55 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
     body_x = x + 16
     body_w = CARD_W - 32
     cursor = y + CARD_H - 18
+    available = cursor - (y + 12)
 
-    def draw_field(key: str, cx: float, cy: float, width: float, label_size: float, value_size: float) -> float:
-        value = str(row.get(key) or "").strip()
-        if not value:
-            return cy
-        c.setFillColor(LABEL)
-        c.setFont("Helvetica-Bold", label_size)
-        c.drawString(cx, cy, FIELD_LABELS.get(key, key).upper())
-        cy -= label_size + 4.5
-        size = value_size - (0.4 if key == "address" else 0)
-        lines = _wrap(c, value, "Helvetica", size, width)
-        max_lines = 3 if key == "address" else 2
-        c.setFillColor(INK)
-        c.setFont("Helvetica", size)
-        for line in lines[:max_lines]:
-            c.drawString(cx, cy, line)
-            cy -= size + 1.8
-        return cy - 4.0
+    def visible(keys: list[str]) -> list[str]:
+        return [k for k in keys if k in fields and str(row.get(k) or "").strip()]
 
-    # Two fixed columns: personal details on the left, programme details on the right
-    col_w = (body_w - 14) / 2
-    for ci, keys in enumerate((LEFT_FIELDS, RIGHT_FIELDS)):
-        cx = body_x + ci * (col_w + 14)
+    def plan(keys: list[str], width: float, label_size: float, value_size: float):
+        """Wrap every value in full (never crop) and shrink only if the card overflows."""
+        items = []
+        for scale in (1.0, 0.96, 0.92, 0.88, 0.84, 0.8, 0.76, 0.72, 0.68):
+            label_s = label_size * scale
+            value_s = value_size * scale
+            items = []
+            total = 0.0
+            for key in keys:
+                size = value_s - (0.4 if key == "address" else 0)
+                if key == "student_name":
+                    size = value_s + 1.2
+                lines = _wrap(c, str(row.get(key) or "").strip(), "Helvetica", size, width)
+                items.append((key, label_s, size, lines))
+                total += label_s + 4.5 + len(lines) * (size + 1.8) + 4.0
+            if total <= available:
+                break
+        return items
+
+    def draw(items, cx: float) -> None:
         cy = cursor
-        for key in keys:
-            if key not in fields or not str(row.get(key) or "").strip():
-                continue
-            if key == "student_name":
-                cy = draw_field(key, cx, cy, col_w, 8.0, 11.0)
-            else:
-                cy = draw_field(key, cx, cy, col_w, 7.2, 9.8)
+        for key, label_s, size, lines in items:
+            c.setFillColor(LABEL)
+            c.setFont("Helvetica-Bold", label_s)
+            c.drawString(cx, cy, FIELD_LABELS.get(key, key).upper())
+            cy -= label_s + 4.5
+            c.setFillColor(INK)
+            c.setFont("Helvetica", size)
+            for line in lines:
+                c.drawString(cx, cy, line)
+                cy -= size + 1.8
+            cy -= 4.0
+
+    left = visible(LEFT_FIELDS)
+    right = visible(RIGHT_FIELDS)
+
+    if right:
+        # Two fixed columns: personal details on the left, programme details on the right
+        col_w = (body_w - 14) / 2
+        draw(plan(left, col_w, 7.2, 9.8), body_x)
+        draw(plan(right, col_w, 7.2, 9.8), body_x + col_w + 14)
+    else:
+        # Nothing on the right — use the full card width so long names are never cut
+        draw(plan(left, body_w, 8.0, 11.0), body_x)
 
 
 def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
@@ -213,13 +231,20 @@ def _docx_cell(row: dict | None, fields: list[str]) -> str:
                 chunks.append(_docx_field(key, value, 14, 20, 30))
         return "".join(chunks)
 
-    parts.append(
-        '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
-        f"{border_none}</w:tblPr><w:tblGrid>"
-        f'<w:gridCol w:w="{inner_w}"/><w:gridCol w:w="{inner_w}"/></w:tblGrid>'
-        f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(LEFT_FIELDS)}</w:tc>'
-        f'<w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(RIGHT_FIELDS)}</w:tc></w:tr></w:tbl>'
-    )
+    left_keys = [k for k in LEFT_FIELDS if k in fields and str(row.get(k) or "").strip()]
+    right_keys = [k for k in RIGHT_FIELDS if k in fields and str(row.get(k) or "").strip()]
+
+    if not right_keys:
+        # Nothing on the right — print the personal details across the full card width
+        parts.append(column_xml(left_keys))
+    else:
+        parts.append(
+            '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
+            f"{border_none}</w:tblPr><w:tblGrid>"
+            f'<w:gridCol w:w="{inner_w}"/><w:gridCol w:w="{inner_w}"/></w:tblGrid>'
+            f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(left_keys)}</w:tc>'
+            f'<w:tc><w:tcPr><w:tcW w:w="{inner_w}" w:type="dxa"/></w:tcPr>{column_xml(right_keys)}</w:tc></w:tr></w:tbl>'
+        )
     parts.append("</w:tc>")
     return "".join(parts)
 
