@@ -76,6 +76,11 @@ async def lifespan(app: FastAPI):
             print(f"[migrate] renumbered students from {renumbered['first_number']} to {renumbered['last_number']} and removed {renumbered['certificates_deleted']} certificate(s)")
         elif renumbered:
             print(f"[migrate] registration renumber skipped: {renumbered['skipped']}")
+        from app.services.name_spacing_migration import run_double_space_names_once
+
+        spaced = await run_double_space_names_once(get_db())
+        if spaced:
+            print(f"[migrate] double-spaced names for {spaced['users_updated']} student(s), {spaced['certificates_updated']} certificate(s)")
     except Exception as exc:
         print(f"[warn] certificate identity backfill skipped: {exc}")
     await ensure_bucket()
