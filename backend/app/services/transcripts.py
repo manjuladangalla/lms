@@ -22,6 +22,43 @@ GOLD = HexColor("#B08A3E")
 INK = HexColor("#1F2937")
 MUTED = HexColor("#5B6577")
 
+SYLLABUS = [
+    (
+        "Spoken English & Interview Skills",
+        [
+            "Self-introduction and sharing personal or work background clearly",
+            "Facing job interviews with confidence and answering common questions",
+            "Polite daily communication, greetings, and explaining workplace duties",
+        ],
+    ),
+    (
+        "Listening & Understanding",
+        [
+            "Understanding instructions given by supervisors and managers",
+            "Following workplace safety rules, warnings, and daily announcements",
+            "Understanding everyday spoken English and responding appropriately",
+        ],
+    ),
+    (
+        "Grammar & Professional Communication",
+        [
+            "Parts of speech, sentence structures, and active/passive voice for clear communication",
+            "Tenses (present, past, future) for reporting daily tasks, past experience, and work schedules",
+            "Modal verbs (can, could, may, must, should) for polite requests, permission, and safety rules",
+            "Question forms, prepositions, and conditional sentences for effective workplace interaction",
+            "Essential business and workplace vocabulary, terminology, numbers, time, and dates",
+        ],
+    ),
+    (
+        "Practical Reading & Writing",
+        [
+            "Reading workplace safety signs, notices, labels, and schedules",
+            "Filling out basic application forms, personal details, and checklists",
+            "Writing short, clear notes, formal emails, and simple workplace messages",
+        ],
+    ),
+]
+
 W, H = A4
 LEFT = 62
 RIGHT = W - 62
@@ -226,16 +263,8 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
 
     y = _rich(c, "<b>The course outline covered the following areas:</b>", y, align=TA_LEFT) - 2
 
-    def lesson_markup(lesson) -> str:
-        text = str(lesson or "").strip()
-        if ":" in text:
-            head, rest = text.split(":", 1)
-            return f"•  {_bold(head + ':')}{escape(rest)}"
-        return f"•  {escape(text)}"
-
-    # ---------------- course outline ----------------
-    for idx, module in enumerate(modules, start=1):
-        title = module.get("module") or ""
+    # ---------------- course outline (fixed 4-part syllabus) ----------------
+    for idx, (title, bullets) in enumerate(SYLLABUS, start=1):
         y = _rich(
             c,
             _bold(f"{idx}) {title}"),
@@ -246,22 +275,10 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
         )
         y -= 2
 
-        for lesson in module.get("lessons") or []:
+        for bullet in bullets:
             y = _rich(
                 c,
-                lesson_markup(lesson),
-                y,
-                x=LEFT + 16,
-                width=CONTENT_W - 16,
-                size=10.8,
-                leading=14.0,
-                align=TA_LEFT,
-            )
-
-        for detail in module.get("details") or []:
-            y = _rich(
-                c,
-                lesson_markup(detail),
+                f"•  {escape(bullet)}",
                 y,
                 x=LEFT + 16,
                 width=CONTENT_W - 16,
