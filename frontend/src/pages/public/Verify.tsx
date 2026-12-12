@@ -12,6 +12,9 @@ interface VerifyResp {
   message: string;
 }
 
+/** Names are stored with deliberate double spaces; verification shows a single space. */
+const singleSpace = (value?: string | null) => (value ? value.replace(/\s+/g, " ").trim() : value);
+
 export default function Verify() {
   const { certNo } = useParams();
   const [searchParams] = useSearchParams();
@@ -107,7 +110,7 @@ export default function Verify() {
                   <User className="h-4 w-4 text-primary" />
                   <div>
                     <p className="text-xs text-muted">Full Name</p>
-                    <p className="font-semibold">{c.student_name}</p>
+                    <p className="font-semibold">{singleSpace(c.student_name)}</p>
                   </div>
                 </div>
                 {c.student_initial_name && (
@@ -115,7 +118,7 @@ export default function Verify() {
                     <User className="h-4 w-4 text-primary" />
                     <div>
                       <p className="text-xs text-muted">Name with Initials</p>
-                      <p className="font-semibold">{c.student_initial_name}</p>
+                      <p className="font-semibold">{singleSpace(c.student_initial_name)}</p>
                     </div>
                   </div>
                 )}
