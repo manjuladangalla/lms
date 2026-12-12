@@ -1692,6 +1692,24 @@ async def programme_students_report(
     )
 
 
+_VERIFY_FIELDS = (
+    "cert_no",
+    "student_name",
+    "student_initial_name",
+    "student_district",
+    "student_nic",
+    "certificate_title",
+    "programme_name",
+    "final_grade",
+    "status",
+)
+
+
+def _verify_payload(doc: dict) -> dict:
+    """Only the details the public verification page is allowed to show."""
+    return {key: doc.get(key) for key in _VERIFY_FIELDS if key in doc}
+
+
 async def _verify_lookup(db, cert_no: str) -> VerifyOut:
     cert_no = (cert_no or "").strip().upper()
     cache_key = f"verify:{cert_no}"
@@ -1702,7 +1720,11 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
     if not doc:
         result = VerifyOut(valid=False, certificate=None, message="Certificate not found")
     elif doc.get("status") == "revoked":
-        result = VerifyOut(valid=False, certificate=serialize(doc), message="Certificate has been revoked")
+        result = VerifyOut(
+            valid=False,
+            certificate=_verify_payload(serialize(doc)),
+            message="Certificate has been revoked",
+        )
     else:
         cert = serialize(doc)
         cert.pop("qr_token", None)
@@ -1729,7 +1751,11 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
                         backfill[f"student_{key}"] = owner.get(key)
                 if backfill:
                     await db.certificates.update_one({"_id": doc["_id"]}, {"$set": backfill})
-        result = VerifyOut(valid=True, certificate=cert, message="Certificate is valid")
+        result = VerifyOut(
+            valid=True,
+            certificate=_verify_payload(cert),
+            message="Certificate is valid",
+        )
     await set_cached(cache_key, result.model_dump(), ttl=600)
     return result
 

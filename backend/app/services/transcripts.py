@@ -10,6 +10,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
+
+from app.services.textsafe import pdf_safe
 from reportlab.platypus import Paragraph
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -223,22 +225,22 @@ def generate_transcript_pdf(*, cert: dict, modules: list[dict] | None = None) ->
     c.line(W / 2 - title_w / 2, y - 3, W / 2 + title_w / 2, y - 3)
 
     # ---------------- statement ----------------
-    name = cert.get("student_name") or ""
-    nic = cert.get("student_nic") or "—"
-    reg_no = cert.get("cert_no") or cert.get("student_number") or ""
-    course = cert.get("certificate_title") or cert.get("programme_name") or ""
+    name = pdf_safe(cert.get("student_name") or "")
+    nic = pdf_safe(cert.get("student_nic") or "—")
+    reg_no = pdf_safe(cert.get("cert_no") or cert.get("student_number") or "")
+    course = pdf_safe(cert.get("certificate_title") or cert.get("programme_name") or "")
     institute = "Nexus Language and Psychology Academy (Pvt) Ltd"
 
     y -= 22
     from app.services.certificates import MONTH_NAMES, format_batch_label
 
-    batch_label = format_batch_label(
+    batch_label = pdf_safe(format_batch_label(
         cert.get("student_batch_name"),
         cert.get("student_batch_start_year"),
         cert.get("student_batch_start_month"),
         cert.get("student_batch_end_year"),
         cert.get("student_batch_end_month"),
-    )
+    ))
     start_year = cert.get("student_batch_start_year")
     start_month = cert.get("student_batch_start_month")
     end_year = cert.get("student_batch_end_year")

@@ -12,6 +12,8 @@ from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 
+from app.services.textsafe import pdf_safe
+
 INK = HexColor("#111827")
 LABEL = HexColor("#6B7280")
 BORDER = HexColor("#4B5563")
@@ -104,8 +106,10 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
     cursor = y + CARD_H - 18
     available = cursor - (y + 12)
 
+    values = {key: pdf_safe(row.get(key)) for key in FIELD_ORDER}
+
     def visible(keys: list[str]) -> list[str]:
-        return [k for k in keys if k in fields and str(row.get(k) or "").strip()]
+        return [k for k in keys if k in fields and values.get(k, "").strip()]
 
     def plan(keys: list[str], width: float, label_size: float, value_size: float):
         """Wrap every value in full (never crop) and shrink only if the card overflows."""
@@ -119,7 +123,7 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
                 size = value_s - (0.4 if key == "address" else 0)
                 if key == "student_name":
                     size = value_s + 1.2
-                lines = _wrap(c, str(row.get(key) or "").strip(), "Helvetica", size, width)
+                lines = _wrap(c, values.get(key, "").strip(), "Helvetica", size, width)
                 items.append((key, label_s, size, lines))
                 total += label_s + 4.5 + len(lines) * (size + 1.8) + 4.0
             if total <= available:

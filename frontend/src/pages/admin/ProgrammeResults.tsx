@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Award, ClipboardList, Download, FileCheck2, Paperclip } from "lucide-react";
-import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
+import { api, ApiError, publicFileUrl } from "../../lib/api";
+import { downloadFile, type DownloadProgress } from "../../lib/download";
 import { toast } from "../../lib/toast";
 import type { Batch, Section } from "../../lib/types";
 import { Alert, Button, EmptyState, Field, Input, LoadingBlock, Modal, Select, Table } from "../../components/ui";
+import DownloadProgressOverlay from "../../components/DownloadProgress";
 import SectionMultiSelect from "../../components/SectionMultiSelect";
 
 interface ModuleCell {
@@ -81,6 +83,11 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     joined_date: true,
   });
   const [reportBusy, setReportBusy] = useState(false);
+  const [activeDownload, setActiveDownload] = useState<{
+    label: string;
+    startedAt: number;
+    progress: DownloadProgress;
+  } | null>(null);
   const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
   const [batches, setBatches] = useState<Batch[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -265,6 +272,23 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     }
   };
 
+  const runDownload = async (
+    path: string,
+    init: { method?: string; body?: unknown },
+    filename: string,
+    label: string,
+  ) => {
+    const startedAt = Date.now();
+    setActiveDownload({ label, startedAt, progress: { phase: "preparing", received: 0, total: null } });
+    try {
+      await downloadFile(path, init, filename, (progress) =>
+        setActiveDownload({ label, startedAt, progress }),
+      );
+    } finally {
+      setActiveDownload(null);
+    }
+  };
+
   const downloadZip = async () => {
     if (selected.length === 0) {
       toast.error("Select at least one student first");
@@ -273,22 +297,12 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     try {
       const params = new URLSearchParams();
       selected.forEach((id) => params.append("user_ids", id));
-      const res = await fetch(
-        `${API_BASE}/programmes/${programmeId}/certificates.zip?${params.toString()}`,
-        {
-          headers: tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {},
-        },
+      await runDownload(
+        `/programmes/${programmeId}/certificates.zip?${params.toString()}`,
+        { method: "GET" },
+        `${data?.programme?.slug || "programme"}-certificates.zip`,
+        `Downloading ZIP — ${selected.length} student(s)`,
       );
-      if (!res.ok) throw new Error("Download failed");
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${data?.programme?.slug || "programme"}-certificates.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Download failed");
     }
@@ -313,24 +327,12 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
     }
     setReportBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/programmes/${programmeId}/report`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
-        },
-        body: JSON.stringify({ user_ids: selected, fields, format: reportFormat }),
-      });
-      if (!res.ok) throw new Error("Download failed");
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${data?.programme?.slug || "programme"}-report.${reportFormat}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      await runDownload(
+        `/programmes/${programmeId}/report`,
+        { body: { user_ids: selected, fields, format: reportFormat } },
+        `${data?.programme?.slug || "programme"}-report.${reportFormat}`,
+        `Generating report — ${selected.length} student(s)`,
+      );
       setReportOpen(false);
       toast.success(`Report downloaded for ${selected.length} student(s)`);
     } catch (e) {
@@ -661,6 +663,14 @@ export default function ProgrammeResults({ programmeId }: { programmeId: string 
           <Button loading={reportBusy} onClick={downloadReport}>Download report PDF</Button>
         </div>
       </Modal>
+
+      {activeDownload && (
+        <DownloadProgressOverlay
+          label={activeDownload.label}
+          startedAt={activeDownload.startedAt}
+          progress={activeDownload.progress}
+        />
+      )}
     </div>
   );
 }

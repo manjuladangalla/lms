@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, API_BASE, publicFileUrl, tokenStore } from "../../lib/api";
+import { downloadFile, type DownloadProgress } from "../../lib/download";
 import type { Batch, CertField, CertificateTemplate, Paged, Certificate, Section } from "../../lib/types";
 import { useAuth } from "../../store/auth";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Pagination, Select, Table } from "../../components/ui";
 import SectionMultiSelect from "../../components/SectionMultiSelect";
+import DownloadProgressOverlay from "../../components/DownloadProgress";
 import { toast } from "../../lib/toast";
 import { UserPicker, type PickerUser } from "../../components/UserPicker";
 
@@ -119,6 +121,11 @@ function CertificatesList() {
   const [dateError, setDateError] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [activeDownload, setActiveDownload] = useState<{
+    label: string;
+    startedAt: number;
+    progress: DownloadProgress;
+  } | null>(null);
   const [bulkDateOpen, setBulkDateOpen] = useState(false);
   const [bulkDateValue, setBulkDateValue] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
@@ -381,25 +388,16 @@ function CertificatesList() {
       allSelected ? current.filter((id) => !pageIds.includes(id)) : Array.from(new Set([...current, ...pageIds])),
     );
 
-  const postDownload = async (path: string, body: unknown, filename: string) => {
-    const res = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error("Download failed");
-    const blob = await res.blob();
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
+  const postDownload = async (path: string, body: unknown, filename: string, label: string) => {
+    const startedAt = Date.now();
+    setActiveDownload({ label, startedAt, progress: { phase: "preparing", received: 0, total: null } });
+    try {
+      await downloadFile(path, { body }, filename, (progress) =>
+        setActiveDownload({ label, startedAt, progress }),
+      );
+    } finally {
+      setActiveDownload(null);
+    }
   };
 
   const requireSelection = () => {
@@ -418,6 +416,7 @@ function CertificatesList() {
         "/certificates/bulk-download",
         { cert_ids: selected },
         "selected-certificates.zip",
+        `Downloading ZIP — ${selected.length} certificate(s)`,
       );
       toast.success(`Downloaded ${selected.length} certificate(s)`);
     } catch (e) {
@@ -491,6 +490,7 @@ function CertificatesList() {
         "/certificates/report",
         { cert_ids: selected, fields, format: reportFormat },
         `selected-certificates-report.${reportFormat}`,
+        `Generating report — ${selected.length} certificate(s)`,
       );
       setReportOpen(false);
       toast.success(`Report downloaded for ${selected.length} certificate(s)`);
@@ -821,6 +821,14 @@ function CertificatesList() {
           </Button>
         </div>
       </Modal>
+
+      {activeDownload && (
+        <DownloadProgressOverlay
+          label={activeDownload.label}
+          startedAt={activeDownload.startedAt}
+          progress={activeDownload.progress}
+        />
+      )}
     </div>
   );
 }

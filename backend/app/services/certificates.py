@@ -10,6 +10,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.services.storage import upload_bytes
+from app.services.textsafe import pdf_safe
 
 # Landscape letter (matches reportlab landscape(letter)) — coordinate space used by
 # the admin template designer (frontend preview scales this same box).
@@ -277,7 +278,7 @@ def _draw_contact_footer(c: canvas.Canvas, footer: dict, x0: float = 62, x1: flo
 
     def clean(items):
         return [
-            (kind, " ".join(str(value).split()))
+            (kind, pdf_safe(" ".join(str(value).split())))
             for kind, value in items
             if value and str(value).strip()
         ]
@@ -340,6 +341,11 @@ def _generate_sample_pdf(
     """
     w, h = A4
     sx, sy = w / SAMPLE_PX_W, h / SAMPLE_PX_H
+
+    cert_no = pdf_safe(cert_no)
+    student_name = pdf_safe(student_name)
+    programme_name = pdf_safe(programme_name)
+    batch_label = pdf_safe(batch_label)
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)

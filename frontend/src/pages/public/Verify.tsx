@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Calendar, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
-import { api, publicFileUrl } from "../../lib/api";
+import { BadgeCheck, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
+import { api } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
-import { Alert, Badge, Button, Card, Input, LoadingBlock } from "../../components/ui";
+import { Alert, Button, Card, Input, LoadingBlock } from "../../components/ui";
 import { HeroDecor } from "../../components/HeroDecor";
 
 interface VerifyResp {
@@ -98,12 +98,9 @@ export default function Verify() {
           </div>
           {c && (
             <div className="space-y-4 p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-muted">Registration No</p>
-                  <p className="text-lg font-extrabold">{c.cert_no}</p>
-                </div>
-                <Badge status={c.status} />
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted">Registration No</p>
+                <p className="text-lg font-extrabold">{c.cert_no}</p>
               </div>
               <div className="grid gap-3 text-sm">
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
@@ -122,17 +119,12 @@ export default function Verify() {
                     </div>
                   </div>
                 )}
-                {(c.student_city || c.student_district || c.student_country) && (
+                {c.student_district && (
                   <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                     <MapPin className="h-4 w-4 text-primary" />
                     <div>
-                      <p className="text-xs text-muted">City / District</p>
-                      <p className="font-semibold">
-                        {[c.student_city, c.student_district].filter(Boolean).join(" / ") || "—"}
-                      </p>
-                      {c.student_country && (
-                        <p className="text-xs text-muted">{c.student_country}</p>
-                      )}
+                      <p className="text-xs text-muted">District</p>
+                      <p className="font-semibold">{c.student_district}</p>
                     </div>
                   </div>
                 )}
@@ -145,29 +137,11 @@ export default function Verify() {
                     </div>
                   </div>
                 )}
-                {!c.student_nic && c.student_passport && (
-                  <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
-                    <IdCard className="h-4 w-4 text-primary" />
-                    <div>
-                      <p className="text-xs text-muted">Passport Number</p>
-                      <p className="font-semibold">{c.student_passport}</p>
-                    </div>
-                  </div>
-                )}
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
                   <Award className="h-4 w-4 text-primary" />
                   <div>
                     <p className="text-xs text-muted">Course</p>
                     <p className="font-semibold">{c.certificate_title || c.programme_name}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">
-                  <Calendar className="h-4 w-4 text-primary" />
-                  <div>
-                    <p className="text-xs text-muted">Completion Date</p>
-                    <p className="font-semibold">
-                      {c.completion_date ? new Date(c.completion_date).toLocaleDateString() : "—"}
-                    </p>
                   </div>
                 </div>
                 {c.final_grade != null && (
@@ -180,42 +154,6 @@ export default function Verify() {
                   </div>
                 )}
               </div>
-
-              {c.module_grades && c.module_grades.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-border">
-                  <div className="border-b border-border bg-surface2/60 px-4 py-2.5">
-                    <p className="text-sm font-bold">Module results</p>
-                  </div>
-                  <table className="w-full text-left text-sm">
-                    <thead className="text-xs uppercase tracking-wide text-muted">
-                      <tr>
-                        <th className="px-4 py-2 font-semibold">Module</th>
-                        <th className="px-4 py-2 text-right font-semibold">Grade</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {c.module_grades.map((m) => (
-                        <tr key={m.module}>
-                          <td className="px-4 py-2 font-medium">{m.module}</td>
-                          <td className="px-4 py-2 text-right font-semibold">
-                            {m.grade != null ? `${m.grade}%` : "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {c.qr_url && (
-                <div className="flex items-center gap-4 rounded-xl border border-border p-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={publicFileUrl(c.qr_url) || ""} alt="QR" className="h-24 w-24 rounded-lg bg-white p-1" />
-                  <div className="text-sm text-muted">
-                    <p className="font-semibold text-ink">QR Code</p>
-                    <p>This QR encodes the verification URL for this certificate. Scanning it opens this page.</p>
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </Card>
