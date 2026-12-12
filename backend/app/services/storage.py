@@ -86,7 +86,11 @@ async def upload_bytes(data: bytes, prefix: str, content_type: str | None = None
 
         def _put():
             _s3_client(cfg).put_object(
-                Bucket=cfg.get("s3_bucket"), Key=key, Body=data, ContentType=ctype
+                Bucket=cfg.get("s3_bucket"),
+                Key=key,
+                Body=data,
+                ContentType=ctype,
+                CacheControl="public, max-age=31536000, immutable",
             )
 
         try:

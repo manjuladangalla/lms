@@ -164,4 +164,10 @@ async def serve_local_media(key: str):
         import mimetypes
 
         media_type = mimetypes.guess_type(key)[0] or "application/octet-stream"
-    return FileResponse(path, media_type=media_type)
+
+    # Uploaded files get a unique key (uuid), so they never change: cache them hard.
+    if media_type.startswith("image/"):
+        cache_control = "public, max-age=31536000, immutable"
+    else:
+        cache_control = "public, max-age=86400"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": cache_control})
