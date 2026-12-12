@@ -14,7 +14,7 @@ router = APIRouter(tags=["site"])
 
 SETTINGS_KEY = "settings:public"
 DEFAULT_SETTINGS = {
-    "site_name": "LMS Institute",
+    "site_name": "Nexus Language and Pshychology Academy",
     "short_name": "",
     "tagline": "Learn. Grow. Get Certified.",
     "logo_url": None,

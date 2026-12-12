@@ -39,9 +39,8 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
         aria-label="Switch theme"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`grid ${sizeCls} place-items-center rounded-xl border border-border bg-surface text-muted transition hover:bg-surface2 hover:text-ink ${
-          open ? "text-ink" : ""
-        }`}
+        className={`grid ${sizeCls} place-items-center rounded-xl border border-border bg-surface text-muted transition hover:bg-surface2 hover:text-ink ${open ? "text-ink" : ""
+          }`}
       >
         <CurrentIcon className="h-4 w-4" />
       </button>
@@ -58,9 +57,8 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
                   setTheme(t.id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-semibold transition ${
-                  active ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface2 hover:text-ink"
-                }`}
+                className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-semibold transition ${active ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface2 hover:text-ink"
+                  }`}
               >
                 <Icon className="h-4 w-4" />
                 <span className="flex-1 text-left">{t.label}</span>
@@ -76,7 +74,7 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
 
 function splitName(name: string): [string, string] {
   const words = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return [words[0] || "LMS Institute", ""];
+  if (words.length <= 1) return [words[0] || "Nexus Language and Pshychology Academy", ""];
   const mid = Math.ceil(words.length / 2);
   return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
 }
@@ -99,7 +97,7 @@ function footerFontSize(_text: string): string {
 export function Logo({ size = "md", variant = "full", mono = false }: { size?: "sm" | "md" | "lg"; variant?: "full" | "short"; mono?: boolean }) {
   const { settings } = useAuth();
   const logo = publicFileUrl(settings?.logo_url);
-  const fullName = settings?.site_name || "LMS Institute";
+  const fullName = settings?.site_name || "Nexus Language and Pshychology Academy";
   const short = (settings?.short_name || "").trim();
   const siteName = variant === "short" && short ? short : fullName;
   // mono: single line, single colour (footer) — otherwise the name splits into two tones
@@ -124,9 +122,8 @@ export function Logo({ size = "md", variant = "full", mono = false }: { size?: "
         </span>
       )}
       <span
-        className={`flex min-w-0 flex-col text-left leading-[1.12] ${
-          mono ? "max-w-full whitespace-normal break-words leading-[1.05]" : "max-w-[16rem] whitespace-normal break-words sm:max-w-[22rem]"
-        }`}
+        className={`flex min-w-0 flex-col text-left leading-[1.12] ${mono ? "max-w-full whitespace-normal break-words leading-[1.05]" : "max-w-[16rem] whitespace-normal break-words sm:max-w-[22rem]"
+          }`}
       >
         <span className={`${l1} font-extrabold tracking-tight text-ink`}>{line1}</span>
         {line2 && (
@@ -188,9 +185,8 @@ function ProgrammeMenu({ onNavigate, mobile = false }: { onNavigate?: () => void
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex items-center gap-1 ${mobile ? "nav-link w-full" : "nav-link"} ${
-          active && !open ? "bg-surface2 text-ink" : ""
-        }`}
+        className={`flex items-center gap-1 ${mobile ? "nav-link w-full" : "nav-link"} ${active && !open ? "bg-surface2 text-ink" : ""
+          }`}
       >
         Our Programmes
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
@@ -216,9 +212,8 @@ function ProgrammeMenu({ onNavigate, mobile = false }: { onNavigate?: () => void
               className={({ isActive }) =>
                 mobile
                   ? `nav-link ${isActive ? "bg-surface2 text-ink" : ""}`
-                  : `block px-4 py-2.5 text-sm font-semibold transition ${
-                      isActive ? "bg-surface2 text-ink" : "text-muted hover:bg-surface2 hover:text-ink"
-                    }`
+                  : `block px-4 py-2.5 text-sm font-semibold transition ${isActive ? "bg-surface2 text-ink" : "text-muted hover:bg-surface2 hover:text-ink"
+                  }`
               }
             >
               {l.label}
@@ -375,7 +370,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted">
-        © {new Date().getFullYear()} {settings?.site_name || "LMS Institute"}. {settings?.footer_text || ""}
+        © {new Date().getFullYear()} {settings?.site_name || "Nexus Language and Pshychology Academy"}. {settings?.footer_text || ""}
       </div>
     </footer>
   );

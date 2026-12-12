@@ -74,7 +74,7 @@ class CertificateTemplateIn(BaseModel):
 
 
 class SettingsIn(BaseModel):
-    site_name: str = "LMS Institute"
+    site_name: str = "Nexus Language and Pshychology Academy"
     short_name: str = Field(default="", max_length=40)
     tagline: str = ""
     logo_url: str | None = None

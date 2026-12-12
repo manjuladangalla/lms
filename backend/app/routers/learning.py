@@ -963,7 +963,7 @@ async def _issue_certificate_for(
         student["student_number"] = cert_no
 
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
-    institute_name = settings_doc.get("site_name", "LMS Institute")
+    institute_name = settings_doc.get("site_name", "Nexus Language and Pshychology Academy")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_url = _verify_page_url(settings_doc)
     # Date of issue = supplied date, otherwise the day the certificate is first generated.
@@ -1348,7 +1348,7 @@ async def _render_certificate(db, doc: dict, mode: str = "all") -> dict:
 
     update: dict = {}
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
-    institute_name = settings_doc.get("site_name", "LMS Institute")
+    institute_name = settings_doc.get("site_name", "Nexus Language and Pshychology Academy")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     verify_page = _verify_page_url(settings_doc)
     abs_verify = verify_page if verify_page.startswith("http") else _abs_verify_url(verify_page)
@@ -1543,7 +1543,7 @@ async def bulk_download_certificates(body: CertificateBulkIn, user: dict = Depen
     db = get_db()
     docs = await _selected_certificates(db, body.cert_ids, user)
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
-    institute_name = settings_doc.get("site_name", "LMS Institute")
+    institute_name = settings_doc.get("site_name", "Nexus Language and Pshychology Academy")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     footer = _certificate_footer(settings_doc)
     verify_page = _verify_page_url(settings_doc)
@@ -2036,7 +2036,7 @@ async def download_programme_certificates(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No certificates to download")
 
     settings_doc = await db.settings.find_one({"_id": "institute"}) or {}
-    institute_name = settings_doc.get("site_name", "LMS Institute")
+    institute_name = settings_doc.get("site_name", "Nexus Language and Pshychology Academy")
     issuer = settings_doc.get("certificate_issuer") or institute_name
     footer = _certificate_footer(settings_doc)
     verify_page = _verify_page_url(settings_doc)
