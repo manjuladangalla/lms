@@ -115,11 +115,18 @@ class BannerIn(BaseModel):
     title: str = Field(min_length=1, max_length=150)
     subtitle: str = ""
     image_url: str | None = None
+    side_image_url: str | None = None
     link_url: str | None = None
     cta_text: str = ""
     theme: str = Field(default="ocean", pattern="^(ocean|sunset|violet|emerald|rose|amber|sky|forest)$")
     sort_order: int = 0
     active: bool = True
+
+
+class BannerReorderIn(BaseModel):
+    """New display order for the banner carousel (first id shown first)."""
+
+    ids: list[str]
 
 
 class PageIn(BaseModel):

@@ -166,20 +166,35 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
         className={`relative overflow-hidden rounded-3xl bg-gradient-to-r ${theme.className} p-8 text-white shadow-soft sm:p-12`}
       >
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/20 blur-3xl" />
-        <div className="relative flex min-h-[160px] max-w-2xl flex-col justify-center">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" /> Featured
-          </span>
-          <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">{b.title}</h2>
-          {b.subtitle && <p className="mt-2 max-w-xl text-white/90">{b.subtitle}</p>}
-          {b.cta_text && (
-            <Link
-              to={b.link_url || "/courses"}
-              className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-slate-900 transition hover:-translate-y-0.5"
-            >
-              {b.cta_text} <ArrowRight className="h-4 w-4" />
-            </Link>
+        <div
+          className={`relative min-h-[160px] items-center gap-6 sm:gap-8 ${
+            b.side_image_url ? "grid sm:grid-cols-2" : "flex"
+          }`}
+        >
+          {b.side_image_url && (
+            <div className="overflow-hidden rounded-2xl shadow-lg">
+              <img
+                src={publicFileUrl(b.side_image_url)!}
+                alt=""
+                className="aspect-video w-full object-cover"
+              />
+            </div>
           )}
+          <div className="relative flex min-w-0 flex-col justify-center">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" /> Featured
+            </span>
+            <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">{b.title}</h2>
+            {b.subtitle && <p className="mt-2 max-w-xl text-white/90">{b.subtitle}</p>}
+            {b.cta_text && (
+              <Link
+                to={b.link_url || "/courses"}
+                className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-slate-900 transition hover:-translate-y-0.5"
+              >
+                {b.cta_text} <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
         </div>
 
         {banners.length > 1 && (

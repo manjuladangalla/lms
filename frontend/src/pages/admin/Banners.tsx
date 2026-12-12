@@ -4,7 +4,7 @@ import type { Banner } from "../../lib/types";
 import { BANNER_THEMES, bannerTheme } from "../../lib/banners";
 import { toast } from "../../lib/toast";
 import { Alert, Badge, Button, Field, Input, LoadingBlock, Modal, Select, Table, Textarea } from "../../components/ui";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, ArrowDown, ArrowUp } from "lucide-react";
 
 const empty = {
   title: "",
@@ -12,6 +12,7 @@ const empty = {
   cta_text: "",
   link_url: "",
   image_url: "",
+  side_image_url: "",
   theme: "ocean",
   sort_order: 0,
   active: true,
@@ -26,7 +27,9 @@ export default function AdminBanners() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingSide, setUploadingSide] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sideFileRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     setLoading(true);
@@ -58,6 +61,23 @@ export default function AdminBanners() {
     }
   };
 
+  const uploadSideImage = async (file: File) => {
+    setUploadingSide(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("prefix", "banners");
+      const res = await api.upload<{ url: string }>("/upload", fd);
+      setForm((f) => ({ ...f, side_image_url: res.url }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Upload failed");
+    } finally {
+      setUploadingSide(false);
+      if (sideFileRef.current) sideFileRef.current.value = "";
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setError("");
@@ -67,6 +87,7 @@ export default function AdminBanners() {
       cta_text: form.cta_text,
       link_url: form.link_url,
       image_url: form.image_url || null,
+      side_image_url: form.side_image_url || null,
       theme: form.theme,
       sort_order: Number(form.sort_order),
       active: form.active,
@@ -99,6 +120,22 @@ export default function AdminBanners() {
     }
   };
 
+  const move = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    [next[index], next[target]] = [next[target], next[index]];
+    setItems(next);
+    try {
+      await api.post("/banners/reorder", { ids: next.map((b) => b.id) });
+      await load();
+      toast.success("Banner order updated");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Could not reorder banners");
+      await load();
+    }
+  };
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -112,8 +149,8 @@ export default function AdminBanners() {
       {loading ? (
         <LoadingBlock />
       ) : (
-        <Table headers={["Preview", "Title", "Theme", "Sort", "Status", "Actions"]}>
-          {items.map((b) => (
+        <Table headers={["Preview", "Title", "Theme", "Order", "Status", "Actions"]}>
+          {items.map((b, index) => (
             <tr key={b.id} className="hover:bg-surface2/50">
               <td className="px-4 py-3">
                 <div className={`h-12 w-40 overflow-hidden rounded-lg bg-gradient-to-r ${bannerTheme(b.theme).className}`}>
@@ -127,12 +164,35 @@ export default function AdminBanners() {
                 <div className="text-xs text-muted">{b.subtitle}</div>
               </td>
               <td className="px-4 py-3">{bannerTheme(b.theme).label}</td>
-              <td className="px-4 py-3">{b.sort_order ?? 0}</td>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface2 px-2 text-xs font-bold">
+                    {index + 1}
+                  </span>
+                  {index === 0 && <span className="text-xs font-semibold text-primary">Shown first</span>}
+                </div>
+              </td>
               <td className="px-4 py-3">
                 <Badge status={b.active ? "active" : "draft"} />
               </td>
               <td className="px-4 py-3">
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    className="btn-ghost px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-30"
+                    title="Move up"
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    className="btn-ghost px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-30"
+                    title="Move down"
+                    disabled={index === items.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
                   <button
                     className="btn-ghost px-3 py-1.5 text-xs"
                     onClick={() => {
@@ -143,6 +203,7 @@ export default function AdminBanners() {
                         cta_text: b.cta_text || "",
                         link_url: b.link_url || "",
                         image_url: b.image_url || "",
+                        side_image_url: b.side_image_url || "",
                         theme: b.theme || "ocean",
                         sort_order: b.sort_order ?? 0,
                         active: b.active !== false,
@@ -230,6 +291,42 @@ export default function AdminBanners() {
                 >
                   Remove
                 </button>
+              )}
+            </div>
+          </div>
+          <div>
+            <p className="label mb-2">Left-side image (optional)</p>
+            <p className="mb-2 text-xs text-muted">
+              Shown on the left half of the banner (16:9), with the banner text beside it.
+            </p>
+            <div className="flex items-center gap-3">
+              <input
+                ref={sideFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadSideImage(f);
+                }}
+              />
+              <Button variant="ghost" loading={uploadingSide} onClick={() => sideFileRef.current?.click()}>
+                <ImagePlus className="h-4 w-4" /> Upload left image
+              </Button>
+              {form.side_image_url && (
+                <>
+                  <img
+                    src={(publicFileUrl(form.side_image_url) || undefined)}
+                    alt=""
+                    className="h-12 w-16 rounded-lg object-cover"
+                  />
+                  <button
+                    className="text-xs text-danger"
+                    onClick={() => setForm({ ...form, side_image_url: "" })}
+                  >
+                    Remove
+                  </button>
+                </>
               )}
             </div>
           </div>

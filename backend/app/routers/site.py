@@ -7,7 +7,7 @@ from app.core.database import get_db
 from app.core.deps import get_optional_user, require_admin
 from app.events import emit
 from app.models.common import MessageOut, Page, serialize, serialize_many
-from app.models.site import BannerIn, ContactIn, MessageStatusIn, PageIn, SettingsIn
+from app.models.site import BannerIn, BannerReorderIn, ContactIn, MessageStatusIn, PageIn, SettingsIn
 from app.services.cache import get_cached, invalidate_public_cache, set_cached
 
 router = APIRouter(tags=["site"])
@@ -115,6 +115,21 @@ async def create_banner(body: BannerIn, _: dict = Depends(require_admin)):
     await invalidate_public_cache()
     await emit("public", "banners.changed", {})
     return serialize(doc)
+
+
+@router.post("/banners/reorder", response_model=MessageOut)
+async def reorder_banners(body: BannerReorderIn, _: dict = Depends(require_admin)):
+    """Set the carousel order: the first id in the list is shown first."""
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    for index, banner_id in enumerate(body.ids):
+        await db.banners.update_one(
+            {"_id": banner_id},
+            {"$set": {"sort_order": index, "updated_at": now}},
+        )
+    await invalidate_public_cache()
+    await emit("public", "banners.changed", {})
+    return MessageOut(message="Banner order updated")
 
 
 @router.put("/banners/{banner_id}", response_model=dict)
