@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { BadgeCheck, IdCard, ShieldAlert, ShieldCheck, User, Award, MapPin } from "lucide-react";
-import { api } from "../../lib/api";
+import { api, publicFileUrl } from "../../lib/api";
 import type { Certificate } from "../../lib/types";
 import { Alert, Button, Card, Input, LoadingBlock } from "../../components/ui";
 import { HeroDecor } from "../../components/HeroDecor";
@@ -101,9 +101,23 @@ export default function Verify() {
           </div>
           {c && (
             <div className="space-y-4 p-6">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-muted">Registration No</p>
-                <p className="text-lg font-extrabold">{c.cert_no}</p>
+              <div className="flex items-center gap-4">
+                {c.student_avatar_url ? (
+                  <img
+                    src={publicFileUrl(c.student_avatar_url) || undefined}
+                    alt={c.student_name || "Student photo"}
+                    loading="lazy"
+                    className="max-h-32 w-auto max-w-[140px] shrink-0 rounded-2xl object-contain ring-2 ring-border"
+                  />
+                ) : (
+                  <div className="flex h-32 w-24 shrink-0 items-center justify-center rounded-2xl bg-surface2 text-muted ring-2 ring-border">
+                    <User className="h-10 w-10" />
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted">Registration No</p>
+                  <p className="text-lg font-extrabold">{c.cert_no}</p>
+                </div>
               </div>
               <div className="grid gap-3 text-sm">
                 <div className="flex items-center gap-3 rounded-xl bg-surface2 p-3">

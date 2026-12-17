@@ -993,6 +993,7 @@ async def _issue_certificate_for(
         "student_city": student.get("city"),
         "student_district": student.get("district"),
         "student_country": student.get("country"),
+        "student_avatar_url": student.get("avatar_url"),
         "programme_name": programme["title"],
         "certificate_title": certificate_title,
         "module_grades": module_grades,
@@ -1580,6 +1581,25 @@ async def bulk_download_certificates(body: CertificateBulkIn, user: dict = Depen
     )
 
 
+_DELIVERY_LABELS = {"courier": "Courier", "bus": "Hand over to Bus"}
+_PAYMENT_LABELS = {"paid": "Paid", "cash_on_delivery": "Cash on Delivery"}
+
+
+def _delivery_fields(person: dict) -> dict:
+    method = (person.get("certificate_delivery_method") or "").strip()
+    payment = (person.get("courier_payment_option") or "").strip()
+    return {
+        "delivery_method": _DELIVERY_LABELS.get(method, method),
+        "courier_provider": person.get("courier_provider"),
+        "courier_payment_option": _PAYMENT_LABELS.get(payment, payment),
+        "courier_contact_number": person.get("courier_contact_number"),
+        "bus_route_number": person.get("bus_route_number"),
+        "bus_route_name": person.get("bus_route_name"),
+        "bus_time": person.get("bus_time"),
+        "bus_contact_number": person.get("bus_contact_number"),
+    }
+
+
 @router.post("/certificates/report")
 async def certificate_cards_report(body: CertificateReportIn, user: dict = Depends(require_staff)):
     """Name-tag PDF for the selected certificates with only the ticked fields."""
@@ -1609,17 +1629,18 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
                 "section": owner.get("section"),
                 "joined_date": _date_text(owner.get("joined_date")),
                 "certificate_name": doc.get("certificate_title") or doc.get("programme_name"),
+                **_delivery_fields(owner),
             }
         )
     rows.sort(key=_registration_sort_key)
     if body.format == "docx":
-        document = generate_certificate_cards_docx(rows, body.fields)
+        document = generate_certificate_cards_docx(rows, body.fields, body.orientation)
         return Response(
             content=document,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": 'attachment; filename="selected-certificates-report.docx"'},
         )
-    pdf = generate_certificate_cards(rows, body.fields)
+    pdf = generate_certificate_cards(rows, body.fields, body.orientation)
     return Response(
         content=pdf,
         media_type="application/pdf",
@@ -1674,17 +1695,18 @@ async def programme_students_report(
                 "certificate_name": (programme.get("certificate_title") or "").strip()
                 or programme.get("title")
                 or cert.get("certificate_title"),
+                **_delivery_fields(user),
             }
         )
     rows.sort(key=_registration_sort_key)
     if body.format == "docx":
-        document = generate_certificate_cards_docx(rows, body.fields)
+        document = generate_certificate_cards_docx(rows, body.fields, body.orientation)
         return Response(
             content=document,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": 'attachment; filename="programme-report.docx"'},
         )
-    pdf = generate_certificate_cards(rows, body.fields)
+    pdf = generate_certificate_cards(rows, body.fields, body.orientation)
     return Response(
         content=pdf,
         media_type="application/pdf",
@@ -1698,6 +1720,7 @@ _VERIFY_FIELDS = (
     "student_initial_name",
     "student_district",
     "student_nic",
+    "student_avatar_url",
     "certificate_title",
     "programme_name",
     "final_grade",
@@ -1733,6 +1756,7 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
             or "student_initial_name" not in cert
             or "student_city" not in cert
             or "student_district" not in cert
+            or "student_avatar_url" not in cert
         ):
             # Older certificates were issued before student numbers / initials / address parts existed
             owner = await db.users.find_one({"_id": doc.get("user_id")})
@@ -1749,6 +1773,10 @@ async def _verify_lookup(db, cert_no: str) -> VerifyOut:
                     for key in ("address", "city", "district", "country"):
                         cert[f"student_{key}"] = owner.get(key)
                         backfill[f"student_{key}"] = owner.get(key)
+                if "student_avatar_url" not in cert:
+                    avatar = owner.get("avatar_url") or None
+                    cert["student_avatar_url"] = avatar
+                    backfill["student_avatar_url"] = avatar
                 if backfill:
                     await db.certificates.update_one({"_id": doc["_id"]}, {"$set": backfill})
         result = VerifyOut(

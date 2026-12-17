@@ -1,7 +1,8 @@
-"""Bordered student cards (4-up landscape) for reports, exported as PDF or DOCX.
+"""Bordered student cards for reports, exported as PDF or DOCX.
 
 Each selected student gets a card with the ticked fields laid out as label on top
-and value underneath. A landscape A4 page holds four cards (2 × 2).
+and value underneath. Landscape A4 holds four cards (2 × 2); portrait A4 stacks
+two full-width cards vertically (1 × 2).
 """
 
 import io
@@ -31,6 +32,14 @@ FIELD_ORDER = [
     "batch",
     "section",
     "joined_date",
+    "delivery_method",
+    "courier_provider",
+    "courier_payment_option",
+    "courier_contact_number",
+    "bus_route_number",
+    "bus_route_name",
+    "bus_time",
+    "bus_contact_number",
 ]
 FIELD_LABELS = {
     "student_name": "Full Name",
@@ -45,9 +54,17 @@ FIELD_LABELS = {
     "batch": "Batch",
     "section": "Section",
     "joined_date": "Joined Date",
+    "delivery_method": "Delivery Method",
+    "courier_provider": "Courier Provider",
+    "courier_payment_option": "Payment Option",
+    "courier_contact_number": "Courier Contact No",
+    "bus_route_number": "Bus Route Number",
+    "bus_route_name": "Bus Route Name",
+    "bus_time": "Time",
+    "bus_contact_number": "Bus Contact No",
 }
 
-# Fixed two-column card layout: personal details on the left, programme details right.
+# Fixed two-column card layout: personal details on the left, programme/delivery right.
 LEFT_FIELDS = [
     "student_name",
     "initial_name",
@@ -58,16 +75,36 @@ LEFT_FIELDS = [
     "country",
     "phone",
 ]
-RIGHT_FIELDS = ["certificate_name", "batch", "section", "joined_date"]
+RIGHT_FIELDS = [
+    "certificate_name",
+    "batch",
+    "section",
+    "joined_date",
+    "delivery_method",
+    "courier_provider",
+    "courier_payment_option",
+    "courier_contact_number",
+    "bus_route_number",
+    "bus_route_name",
+    "bus_time",
+    "bus_contact_number",
+]
 
-# Landscape A4, 2 × 2 cards per page
-PAGE_W, PAGE_H = landscape(A4)
 MARGIN = 24.0
 GAP = 18.0
-COLS = 2
-ROWS = 2
-CARD_W = (PAGE_W - 2 * MARGIN - GAP) / COLS
-CARD_H = (PAGE_H - 2 * MARGIN - GAP) / ROWS
+# orientation -> (cols, rows, page size)
+LAYOUTS = {
+    "landscape": (2, 2, landscape(A4)),
+    "portrait": (1, 2, A4),
+}
+
+
+def _grid(orientation: str):
+    key = orientation if orientation in LAYOUTS else "landscape"
+    cols, rows, (pw, ph) = LAYOUTS[key]
+    card_w = (pw - 2 * MARGIN - GAP * (cols - 1)) / cols
+    card_h = (ph - 2 * MARGIN - GAP * (rows - 1)) / rows
+    return pw, ph, cols, rows, card_w, card_h
 
 
 def _sort_rows(rows: list[dict]) -> list[dict]:
@@ -96,14 +133,22 @@ def _wrap(c: canvas.Canvas, text: str, font: str, size: float, width: float) -> 
     return lines or [""]
 
 
-def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str]) -> None:
+def _draw_card(
+    c: canvas.Canvas,
+    x: float,
+    y: float,
+    row: dict,
+    fields: list[str],
+    card_w: float,
+    card_h: float,
+) -> None:
     c.setStrokeColor(BORDER)
     c.setLineWidth(0.9)
-    c.roundRect(x, y, CARD_W, CARD_H, 8, fill=0, stroke=1)
+    c.roundRect(x, y, card_w, card_h, 8, fill=0, stroke=1)
 
     body_x = x + 16
-    body_w = CARD_W - 32
-    cursor = y + CARD_H - 18
+    body_w = card_w - 32
+    cursor = y + card_h - 18
     available = cursor - (y + 12)
 
     values = {key: pdf_safe(row.get(key)) for key in FIELD_ORDER}
@@ -157,24 +202,30 @@ def _draw_card(c: canvas.Canvas, x: float, y: float, row: dict, fields: list[str
         draw(plan(left, body_w, 8.0, 11.0), body_x)
 
 
-def generate_certificate_cards(rows: list[dict], fields: list[str]) -> bytes:
+def generate_certificate_cards(
+    rows: list[dict],
+    fields: list[str],
+    orientation: str = "landscape",
+) -> bytes:
     rows = _sort_rows(rows)
     selected = [f for f in FIELD_ORDER if f in fields]
     if not selected:
         selected = list(FIELD_ORDER)
 
+    pw, ph, cols, rows_per_page, card_w, card_h = _grid(orientation)
+
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=(PAGE_W, PAGE_H))
+    c = canvas.Canvas(buf, pagesize=(pw, ph))
 
     for idx, row in enumerate(rows):
-        slot = idx % (COLS * ROWS)
+        slot = idx % (cols * rows_per_page)
         if slot == 0 and idx:
             c.showPage()
-        col = slot % COLS
-        row_i = slot // COLS
-        x = MARGIN + col * (CARD_W + GAP)
-        y = PAGE_H - MARGIN - CARD_H - row_i * (CARD_H + GAP)
-        _draw_card(c, x, y, row, selected)
+        col = slot % cols
+        row_i = slot // cols
+        x = MARGIN + col * (card_w + GAP)
+        y = ph - MARGIN - card_h - row_i * (card_h + GAP)
+        _draw_card(c, x, y, row, selected, card_w, card_h)
 
     c.showPage()
     c.save()
@@ -197,7 +248,7 @@ def _docx_field(key: str, value: str, label_size: int, value_size: int, after: i
     )
 
 
-def _docx_cell(row: dict | None, fields: list[str]) -> str:
+def _docx_cell(row: dict | None, fields: list[str], width: int) -> str:
     borders = (
         '<w:tcBorders>'
         '<w:top w:val="single" w:sz="6" w:color="4B5563"/>'
@@ -206,7 +257,6 @@ def _docx_cell(row: dict | None, fields: list[str]) -> str:
         '<w:right w:val="single" w:sz="6" w:color="4B5563"/>'
         '</w:tcBorders>'
     )
-    width = (16838 - 1440) // 2
     if row is None:
         borders = (
             '<w:tcBorders>'
@@ -253,43 +303,58 @@ def _docx_cell(row: dict | None, fields: list[str]) -> str:
     return "".join(parts)
 
 
-def _docx_table(chunk: list[dict], fields: list[str]) -> str:
-    total_w = 16838 - 1440
-    grid = total_w // 2
-    cells = [chunk[0] if len(chunk) > 0 else None, chunk[1] if len(chunk) > 1 else None,
-             chunk[2] if len(chunk) > 2 else None, chunk[3] if len(chunk) > 3 else None]
+def _docx_table(chunk: list[dict], fields: list[str], cols: int, rows_per_page: int, total_w: int) -> str:
+    cell_w = total_w // cols
+    grid = "".join(f'<w:gridCol w:w="{cell_w}"/>' for _ in range(cols))
+    trs = []
+    for r in range(rows_per_page):
+        cells = []
+        for c in range(cols):
+            idx = r * cols + c
+            cells.append(_docx_cell(chunk[idx] if idx < len(chunk) else None, fields, cell_w))
+        trs.append("<w:tr>" + "".join(cells) + "</w:tr>")
     return (
         "<w:tbl><w:tblPr>"
         f'<w:tblW w:w="{total_w}" w:type="dxa"/>'
         '<w:tblLayout w:type="fixed"/>'
         "</w:tblPr>"
-        f'<w:tblGrid><w:gridCol w:w="{grid}"/><w:gridCol w:w="{grid}"/></w:tblGrid>'
-        f"<w:tr>{_docx_cell(cells[0], fields)}{_docx_cell(cells[1], fields)}</w:tr>"
-        f"<w:tr>{_docx_cell(cells[2], fields)}{_docx_cell(cells[3], fields)}</w:tr>"
-        "</w:tbl>"
+        f"<w:tblGrid>{grid}</w:tblGrid>"
+        + "".join(trs)
+        + "</w:tbl>"
     )
 
 
-def generate_certificate_cards_docx(rows: list[dict], fields: list[str]) -> bytes:
-    """Editable Word document, landscape A4, four bordered cards per page."""
+def generate_certificate_cards_docx(
+    rows: list[dict],
+    fields: list[str],
+    orientation: str = "landscape",
+) -> bytes:
+    """Editable Word document: landscape 4-up (2 × 2) or portrait 2-up stacked (1 × 2)."""
     rows = _sort_rows(rows)
     selected = [f for f in FIELD_ORDER if f in fields]
     if not selected:
         selected = list(FIELD_ORDER)
 
+    if orientation == "portrait":
+        cols, rows_per_page, page_w, page_h, orient_attr = 1, 2, 11906, 16838, ""
+    else:
+        cols, rows_per_page, page_w, page_h, orient_attr = 2, 2, 16838, 11906, ' w:orient="landscape"'
+    per_page = cols * rows_per_page
+    total_w = page_w - 1440
+
     body_parts: list[str] = []
-    for idx in range(0, len(rows), 4):
-        chunk = rows[idx: idx + 4]
+    for idx in range(0, len(rows), per_page):
+        chunk = rows[idx: idx + per_page]
         if idx:
             body_parts.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
-        body_parts.append(_docx_table(chunk, selected))
+        body_parts.append(_docx_table(chunk, selected, cols, rows_per_page, total_w))
 
     document_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         "<w:body>"
         + "".join(body_parts)
-        + '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+        + f'<w:sectPr><w:pgSz w:w="{page_w}" w:h="{page_h}"{orient_attr}/>'
         '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" '
         'w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>'
         "</w:body></w:document>"

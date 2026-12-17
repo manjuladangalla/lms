@@ -144,6 +144,7 @@ function CertificatesList() {
     joined_date: true,
   });
   const [reportFormat, setReportFormat] = useState<"pdf" | "docx">("pdf");
+  const [reportOrientation, setReportOrientation] = useState<"landscape" | "portrait">("landscape");
 
   const load = async () => {
     setLoading(true);
@@ -472,7 +473,7 @@ function CertificatesList() {
 
   const openReport = () => {
     if (!requireSelection()) return;
-    setReportFields({ student_name: true, initial_name: true, registration_no: true, address: true, city: true, district: true, country: true, phone: true, certificate_name: true, batch: true, section: true, joined_date: true });
+    setReportFields({ student_name: true, initial_name: true, registration_no: true, address: true, city: true, district: true, country: true, phone: true, certificate_name: true, batch: true, section: true, joined_date: true, delivery_method: false, courier_provider: false, courier_payment_option: false, courier_contact_number: false, bus_route_number: false, bus_route_name: false, bus_time: false, bus_contact_number: false });
     setReportOpen(true);
   };
 
@@ -488,7 +489,7 @@ function CertificatesList() {
     try {
       await postDownload(
         "/certificates/report",
-        { cert_ids: selected, fields, format: reportFormat },
+        { cert_ids: selected, fields, format: reportFormat, orientation: reportOrientation },
         `selected-certificates-report.${reportFormat}`,
         `Generating report — ${selected.length} certificate(s)`,
       );
@@ -779,12 +780,23 @@ function CertificatesList() {
         <p className="mb-3 text-xs text-muted">
           Tick the details to print on each student name-tag card. The PDF will contain one card per selected student.
         </p>
-        <Field label="Format" hint="Word (.docx) can be edited after download.">
-          <Select value={reportFormat} onChange={(e) => setReportFormat(e.target.value as "pdf" | "docx")}>
-            <option value="pdf">PDF — 4 cards per landscape page</option>
-            <option value="docx">Word (.docx) — editable, 4 cards per landscape page</option>
-          </Select>
-        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Format" hint="Word (.docx) can be edited after download.">
+            <Select value={reportFormat} onChange={(e) => setReportFormat(e.target.value as "pdf" | "docx")}>
+              <option value="pdf">PDF</option>
+              <option value="docx">Word (.docx) — editable</option>
+            </Select>
+          </Field>
+          <Field label="Orientation" hint="Portrait stacks each student's card one below another.">
+            <Select
+              value={reportOrientation}
+              onChange={(e) => setReportOrientation(e.target.value as "landscape" | "portrait")}
+            >
+              <option value="landscape">Landscape — 4 cards per page (2 × 2)</option>
+              <option value="portrait">Portrait — 2 cards per page (stacked)</option>
+            </Select>
+          </Field>
+        </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {[
             ["student_name", "Full name"],
@@ -799,6 +811,14 @@ function CertificatesList() {
             ["batch", "Batch"],
             ["section", "Section"],
             ["joined_date", "Joined date"],
+            ["delivery_method", "Delivery method"],
+            ["courier_provider", "Courier provider name"],
+            ["courier_payment_option", "Courier payment option"],
+            ["courier_contact_number", "Courier contact number"],
+            ["bus_route_number", "Bus route number"],
+            ["bus_route_name", "Bus route name"],
+            ["bus_time", "Bus time"],
+            ["bus_contact_number", "Bus contact number"],
           ].map(([key, label]) => (
             <label
               key={key}

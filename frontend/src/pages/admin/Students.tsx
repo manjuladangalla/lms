@@ -104,6 +104,14 @@ export default function AdminStudents() {
     nic_image_url: "",
     passport_image_url: "",
     driving_licence_image_url: "",
+    certificate_delivery_method: "",
+    courier_provider: "",
+    courier_payment_option: "",
+    courier_contact_number: "",
+    bus_route_number: "",
+    bus_route_name: "",
+    bus_time: "",
+    bus_contact_number: "",
   });
   const [docUploading, setDocUploading] = useState("");
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -386,6 +394,14 @@ export default function AdminStudents() {
       nic_image_url: u.nic_image_url || "",
       passport_image_url: u.passport_image_url || "",
       driving_licence_image_url: u.driving_licence_image_url || "",
+      certificate_delivery_method: u.certificate_delivery_method || "",
+      courier_provider: u.courier_provider || "",
+      courier_payment_option: u.courier_payment_option || "",
+      courier_contact_number: u.courier_contact_number || "",
+      bus_route_number: u.bus_route_number || "",
+      bus_route_name: u.bus_route_name || "",
+      bus_time: u.bus_time || "",
+      bus_contact_number: u.bus_contact_number || "",
     });
     setEditUser(u);
     setNewBatch({ ...emptyBatch });
@@ -802,6 +818,91 @@ export default function AdminStudents() {
                   editForm.section_id,
                   (next) => setEditForm({ ...editForm, section_id: next }),
                   "edit",
+                )}
+              </div>
+            </div>
+          )}
+          {editUser?.role === "student" && (
+            <div className="rounded-xl border border-border bg-surface2/50 p-3">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Certificate delivery</p>
+              <div className="space-y-3">
+                <Field label="Delivery method">
+                  <Select
+                    value={editForm.certificate_delivery_method}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, certificate_delivery_method: e.target.value })
+                    }
+                  >
+                    <option value="">Not set</option>
+                    <option value="courier">Courier</option>
+                    <option value="bus">Hand over to Bus</option>
+                  </Select>
+                </Field>
+                {editForm.certificate_delivery_method === "courier" && (
+                  <>
+                    <Field label="Courier provider name">
+                      <Input
+                        value={editForm.courier_provider}
+                        onChange={(e) => setEditForm({ ...editForm, courier_provider: e.target.value })}
+                        placeholder="e.g. Pronto, Domex, Koombiyo"
+                      />
+                    </Field>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Payment option">
+                        <Select
+                          value={editForm.courier_payment_option}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, courier_payment_option: e.target.value })
+                          }
+                        >
+                          <option value="">Not set</option>
+                          <option value="paid">Paid</option>
+                          <option value="cash_on_delivery">Cash on Delivery</option>
+                        </Select>
+                      </Field>
+                      <Field label="Contact number">
+                        <Input
+                          value={editForm.courier_contact_number}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, courier_contact_number: e.target.value })
+                          }
+                        />
+                      </Field>
+                    </div>
+                  </>
+                )}
+                {editForm.certificate_delivery_method === "bus" && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Bus route number">
+                        <Input
+                          value={editForm.bus_route_number}
+                          onChange={(e) => setEditForm({ ...editForm, bus_route_number: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Bus route name">
+                        <Input
+                          value={editForm.bus_route_name}
+                          onChange={(e) => setEditForm({ ...editForm, bus_route_name: e.target.value })}
+                        />
+                      </Field>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Time">
+                        <Input
+                          value={editForm.bus_time}
+                          onChange={(e) => setEditForm({ ...editForm, bus_time: e.target.value })}
+                          placeholder="e.g. 10:30 AM"
+                        />
+                      </Field>
+                      <Field label="Contact number">
+                        <Input
+                          value={editForm.bus_contact_number}
+                          onChange={(e) => setEditForm({ ...editForm, bus_contact_number: e.target.value })}
+                        />
+                      </Field>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

@@ -37,6 +37,14 @@ export interface User {
   nic_image_url?: string | null;
   passport_image_url?: string | null;
   driving_licence_image_url?: string | null;
+  certificate_delivery_method?: "courier" | "bus" | null;
+  courier_provider?: string | null;
+  courier_payment_option?: "paid" | "cash_on_delivery" | null;
+  courier_contact_number?: string | null;
+  bus_route_number?: string | null;
+  bus_route_name?: string | null;
+  bus_time?: string | null;
+  bus_contact_number?: string | null;
   created_at?: string;
   joined_date?: string | null;
 }
@@ -674,6 +682,7 @@ export interface Certificate {
   student_city?: string | null;
   student_district?: string | null;
   student_country?: string | null;
+  student_avatar_url?: string | null;
   certificate_title?: string | null;
   programme_name: string;
   programme_type?: string;

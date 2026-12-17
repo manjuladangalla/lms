@@ -318,6 +318,30 @@ async def update_user(user_id: str, body: UserAdminUpdate, _: dict = Depends(req
             data[name_key] = loc.get("name")
         else:
             data[name_key] = None
+    delivery_text_fields = (
+        "courier_provider",
+        "courier_payment_option",
+        "courier_contact_number",
+        "bus_route_number",
+        "bus_route_name",
+        "bus_time",
+        "bus_contact_number",
+    )
+    for key in delivery_text_fields:
+        if key in data:
+            data[key] = (data[key] or "").strip() or None
+    if "certificate_delivery_method" in data:
+        method = data["certificate_delivery_method"] or None
+        data["certificate_delivery_method"] = method
+        if method == "courier":
+            for key in ("bus_route_number", "bus_route_name", "bus_time", "bus_contact_number"):
+                data[key] = None
+        elif method == "bus":
+            for key in ("courier_provider", "courier_payment_option", "courier_contact_number"):
+                data[key] = None
+        else:
+            for key in delivery_text_fields:
+                data[key] = None
     if data:
         data["updated_at"] = datetime.now(timezone.utc)
         await db.users.update_one({"_id": user_id}, {"$set": data})

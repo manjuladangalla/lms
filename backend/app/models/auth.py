@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 RoleLiteral = Literal["admin", "lecturer", "counselor", "student", "parent"]
 
@@ -78,6 +78,15 @@ class UserOut(BaseModel):
     nic_image_url: str | None = None
     passport_image_url: str | None = None
     driving_licence_image_url: str | None = None
+    # Certificate delivery
+    certificate_delivery_method: str | None = None
+    courier_provider: str | None = None
+    courier_payment_option: str | None = None
+    courier_contact_number: str | None = None
+    bus_route_number: str | None = None
+    bus_route_name: str | None = None
+    bus_time: str | None = None
+    bus_contact_number: str | None = None
     created_at: datetime | None = None
     joined_date: datetime | None = None
 
@@ -118,6 +127,22 @@ class UserAdminUpdate(BaseModel):
     nic_image_url: str | None = Field(default=None, max_length=2000)
     passport_image_url: str | None = Field(default=None, max_length=2000)
     driving_licence_image_url: str | None = Field(default=None, max_length=2000)
+    # Certificate delivery
+    certificate_delivery_method: Literal["courier", "bus"] | None = None
+    courier_provider: str | None = Field(default=None, max_length=160)
+    courier_payment_option: Literal["paid", "cash_on_delivery"] | None = None
+    courier_contact_number: str | None = Field(default=None, max_length=32)
+    bus_route_number: str | None = Field(default=None, max_length=64)
+    bus_route_name: str | None = Field(default=None, max_length=160)
+    bus_time: str | None = Field(default=None, max_length=64)
+    bus_contact_number: str | None = Field(default=None, max_length=32)
+
+    @field_validator("certificate_delivery_method", "courier_payment_option", mode="before")
+    @classmethod
+    def _blank_choice_to_none(cls, value):
+        if value == "":
+            return None
+        return value
 
 
 def clean_identity(value: str | None) -> str | None:
