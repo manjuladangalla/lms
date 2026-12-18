@@ -47,6 +47,7 @@ export interface User {
   bus_contact_number?: string | null;
   created_at?: string;
   joined_date?: string | null;
+  exam_date?: string | null;
 }
 
 export interface Batch {

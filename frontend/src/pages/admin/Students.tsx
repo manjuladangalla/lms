@@ -71,6 +71,18 @@ const toDateInput = (value?: string | null) => {
 
 const fromDateInput = (value: string) => (value ? new Date(`${value}T12:00:00`).toISOString() : null);
 
+const toDateTimeInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${toDateInput(value)}T${hh}:${mm}`;
+};
+
+// Keep the wall-clock time the admin typed (no UTC shift) so reports show the exact time.
+const fromDateTimeInput = (value: string) => (value ? value : null);
+
 export default function AdminStudents() {
   const [data, setData] = useState<Paged<User> | null>(null);
   const [q, setQ] = useState("");
@@ -93,6 +105,7 @@ export default function AdminStudents() {
     initial_name: "",
     certificate_name_mode: "full",
     joined_date: "",
+    exam_date: "",
     student_number: "",
     address: "",
     batch_id: "",
@@ -383,6 +396,7 @@ export default function AdminStudents() {
       initial_name: u.initial_name || "",
       certificate_name_mode: u.certificate_name_mode || "full",
       joined_date: toDateInput(u.joined_date || u.created_at),
+      exam_date: toDateTimeInput(u.exam_date),
       student_number: u.student_number || "",
       address: u.address || "",
       batch_id: matchedBatch,
@@ -444,7 +458,7 @@ export default function AdminStudents() {
     setBusy(true);
     setError("");
     try {
-      const { batch_id, section_id, city_id, district_id, country_id, joined_date, ...rest } = editForm;
+      const { batch_id, section_id, city_id, district_id, country_id, joined_date, exam_date, ...rest } = editForm;
       const payload = {
         ...rest,
         ...(batch_id && batch_id !== "__new" ? { batch_id } : {}),
@@ -452,7 +466,9 @@ export default function AdminStudents() {
         ...(city_id && city_id !== "__new" ? { city_id } : {}),
         ...(district_id && district_id !== "__new" ? { district_id } : {}),
         ...(country_id && country_id !== "__new" ? { country_id } : {}),
-        ...(editUser.role === "student" ? { joined_date: fromDateInput(joined_date) } : {}),
+        ...(editUser.role === "student"
+          ? { joined_date: fromDateInput(joined_date), exam_date: fromDateTimeInput(exam_date) }
+          : {}),
       };
       await api.patch(`/users/${editUser.id}`, payload);
       setEditUser(null);
@@ -755,6 +771,13 @@ export default function AdminStudents() {
                   type="date"
                   value={editForm.joined_date}
                   onChange={(e) => setEditForm({ ...editForm, joined_date: e.target.value })}
+                />
+              </Field>
+              <Field label="Exam date & time" hint="Shown in reports when 'Exam date & time' is ticked.">
+                <Input
+                  type="datetime-local"
+                  value={editForm.exam_date}
+                  onChange={(e) => setEditForm({ ...editForm, exam_date: e.target.value })}
                 />
               </Field>
             </>

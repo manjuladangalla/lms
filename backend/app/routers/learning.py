@@ -860,6 +860,17 @@ def _date_text(value) -> str:
         return str(value)
 
 
+def _datetime_text(value) -> str:
+    if not value:
+        return ""
+    if not isinstance(value, datetime):
+        try:
+            value = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return str(value)
+    return value.strftime("%d %B %Y, %I:%M %p")
+
+
 def _user_batch_label(user: dict) -> str:
     return format_batch_label(
         user.get("batch_name"),
@@ -1628,6 +1639,7 @@ async def certificate_cards_report(body: CertificateReportIn, user: dict = Depen
                 "batch": _certificate_batch_label(doc),
                 "section": owner.get("section"),
                 "joined_date": _date_text(owner.get("joined_date")),
+                "exam_date": _datetime_text(owner.get("exam_date")),
                 "certificate_name": doc.get("certificate_title") or doc.get("programme_name"),
                 **_delivery_fields(owner),
             }
@@ -1692,6 +1704,7 @@ async def programme_students_report(
                 "batch": _user_batch_label(user),
                 "section": user.get("section"),
                 "joined_date": _date_text(user.get("joined_date")),
+                "exam_date": _datetime_text(user.get("exam_date")),
                 "certificate_name": (programme.get("certificate_title") or "").strip()
                 or programme.get("title")
                 or cert.get("certificate_title"),

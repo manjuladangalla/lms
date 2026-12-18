@@ -89,6 +89,7 @@ class UserOut(BaseModel):
     bus_contact_number: str | None = None
     created_at: datetime | None = None
     joined_date: datetime | None = None
+    exam_date: datetime | None = None
 
 
 class UserAdminUpdate(BaseModel):
@@ -122,6 +123,7 @@ class UserAdminUpdate(BaseModel):
     country: str | None = Field(default=None, max_length=120)
     country_id: str | None = Field(default=None, max_length=64)
     joined_date: datetime | None = None
+    exam_date: datetime | None = None
     # Photos of the identity documents (uploaded via /upload)
     avatar_url: str | None = Field(default=None, max_length=2000)
     nic_image_url: str | None = Field(default=None, max_length=2000)

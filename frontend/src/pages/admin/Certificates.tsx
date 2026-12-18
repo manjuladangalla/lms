@@ -473,7 +473,7 @@ function CertificatesList() {
 
   const openReport = () => {
     if (!requireSelection()) return;
-    setReportFields({ student_name: true, initial_name: true, registration_no: true, address: true, city: true, district: true, country: true, phone: true, certificate_name: true, batch: true, section: true, joined_date: true, delivery_method: false, courier_provider: false, courier_payment_option: false, courier_contact_number: false, bus_route_number: false, bus_route_name: false, bus_time: false, bus_contact_number: false });
+    setReportFields({ student_name: true, initial_name: true, registration_no: true, address: true, city: true, district: true, country: true, phone: true, certificate_name: true, batch: true, section: true, joined_date: true, exam_date: false, delivery_method: false, courier_provider: false, courier_payment_option: false, courier_contact_number: false, bus_route_number: false, bus_route_name: false, bus_time: false, bus_contact_number: false });
     setReportOpen(true);
   };
 
@@ -811,6 +811,7 @@ function CertificatesList() {
             ["batch", "Batch"],
             ["section", "Section"],
             ["joined_date", "Joined date"],
+            ["exam_date", "Exam date & time"],
             ["delivery_method", "Delivery method"],
             ["courier_provider", "Courier provider name"],
             ["courier_payment_option", "Courier payment option"],
